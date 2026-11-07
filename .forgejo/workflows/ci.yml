@@ -1,0 +1,42 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - host: dsh-0.2.1-rc.5
+            cordis: 4.0.5
+            tools: 0.2.1-rc.5
+            schemastery: 3.18.5
+          - host: dsh-0.2.2-rc.1
+            cordis: 4.1.0
+            tools: 0.2.2-rc.1
+            schemastery: 3.19.0
+    name: gates (${{ matrix.host }})
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: install the host under test
+        run: >-
+          pnpm add -D -E
+          @deepseek-ai/cordis@${{ matrix.cordis }}
+          @deepseek-ai/dsh-tools@${{ matrix.tools }}
+          @deepseek-ai/schemastery@${{ matrix.schemastery }}
+      - run: pnpm test
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm build
+      - run: node scripts/smoke-mount.mjs

@@ -19,13 +19,13 @@ importers:
         version: 8.22.1
     devDependencies:
       '@deepseek-ai/cordis':
-        specifier: ~4.0.5
+        specifier: ^4.0.5
         version: 4.0.5
       '@deepseek-ai/dsh-tools':
-        specifier: 0.2.1-rc.5
+        specifier: ^0.2.1-rc.4 || >=0.2.2-rc.1 <0.3.0-0
         version: 0.2.1-rc.5(838c99649576d6611fa9994cb21a266c)
       '@deepseek-ai/schemastery':
-        specifier: ~3.18.5
+        specifier: ^3.18.5
         version: 3.18.5
       '@eslint/js':
         specifier: ~10.0.1
