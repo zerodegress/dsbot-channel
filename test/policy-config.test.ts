@@ -6,9 +6,8 @@ import { compilePolicy } from '../src/policy-config.js'
 import type { PipelineEvent } from '../src/pipeline.js'
 
 function event(text: string, peer?: string): PipelineEvent {
-  return peer === undefined
-    ? { eventKey: 'peer-a:m1', scope: 'p2p', mentioned: { self: false, others: false, all: false }, text }
-    : { eventKey: 'peer-a:m1', scope: 'p2p', mentioned: { self: false, others: false, all: false }, text, peer }
+  const base = { kind: 'p2p', instance: 'peer-a', authorKind: 'person' as const, eventKey: 'peer-a:m1', scope: 'p2p' as const, mentioned: { self: false, others: false, all: false }, text }
+  return peer === undefined ? base : { ...base, peer }
 }
 
 const policy = { deny: { words: ['spam'] }, allow: { peers: ['inst-b'] } }

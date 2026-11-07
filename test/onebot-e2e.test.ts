@@ -153,7 +153,8 @@ describe('an onebot group message through the mounted plugin', () => {
     await waitFor(() => mounted.calls.length > 0)
 
     expect(mounted.prompted).toHaveLength(1)
-    expect(mounted.prompted[0]).toContain('[onebot from 阿明 · 20002 · 31]  帮我看看')
+    expect(mounted.prompted[0]).toContain('[onebot:onebot:a · group:12345 · 阿明 (20002, person)]')
+    expect(mounted.prompted[0]).toContain('帮我看看')
     expect(mounted.calls[0]).toMatchObject({ action: 'send_group_msg', body: { group_id: '12345', message: 'onebot 回复' } })
   })
 

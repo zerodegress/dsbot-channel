@@ -169,7 +169,8 @@ describe('the p2p adapter carries a message through the contract', () => {
     expect(message.replyTarget).toBe('inst-a')
     expect(message.source).toMatchObject({ kind: 'p2p', instance: 'inst-a', scope: 'p2p' })
     expect(message.author.senderId).toBe('bot-a')
-    expect(message.body.text).toContain('[p2p from inst-a')
+    expect(message.body.text).toBe('hello')
+    expect(message.rawText).toBe('hello')
     expect(message.eventKey.endsWith('evt-adapter-1')).toBe(true)
   })
 

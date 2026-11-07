@@ -196,8 +196,7 @@ function mapOneBotMessage(
       ? event.sender.nickname
       : ''
   const kind: AuthorKind = config.bots.includes(senderId) ? 'bot' : 'person'
-  const head = `[onebot from ${nickname.length === 0 ? senderId : nickname} · ${senderId} · ${messageId}]`
-  const body = rawText.length === 0 ? head : `${head} ${rawText}`
+  const body = rawText
   const rawMessage = typeof event.raw_message === 'string' ? event.raw_message : ''
   const payload: Record<string, unknown> = {
     rawMessage,

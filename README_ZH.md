@@ -257,7 +257,7 @@ config:
 | `model` | required | 模型 id |
 | `maxChars` | `2000`（`system-one`）、`6000`（`llm`） | 正文截断上限；同时也是单个节点 `context` 的码点上限 |
 
-两个入口都发送正文、作用域、作者 id、是否被点名以及节点的 `context`——不带历史、不带工具——并在 `pipeline.judgeTimeoutMs` 内对 `429` / `529` 重试一次。`llm` 只接受裸 JSON。同一个 profile 挂第二个 provider 会在加载期失败。其余键会在挂载期失败并在错误里点名；别的包提供的 judge 服务不报 `needsQuestion` / `maxChars` 时按 `false` / `2000` 处理。
+两个入口都发送渠道（`<kind>:<instance>`）、对端、作用域、作者 id 与类型、是否被点名以及节点的 `context`——不带历史、不带工具——并在 `pipeline.judgeTimeoutMs` 内对 `429` / `529` 重试一次。`llm` 只接受裸 JSON。同一个 profile 挂第二个 provider 会在加载期失败。其余键会在挂载期失败并在错误里点名；别的包提供的 judge 服务不报 `needsQuestion` / `maxChars` 时按 `false` / `2000` 处理。
 
 ## 评分
 

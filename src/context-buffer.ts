@@ -1,4 +1,5 @@
-import type { MediaType } from './event-types.js'
+import type { AuthorKind, MediaType, Scope } from './event-types.js'
+import { provenanceLine } from './provenance.js'
 
 /** Messages kept per conversation, and the budget their text may spend. */
 export const DEFAULT_CONTEXT_MESSAGES = 0
@@ -12,9 +13,18 @@ export const CONTEXT_HEADER = '[context] messages this bot did not answer'
 
 export interface BufferedMessage {
   eventKey: string
+  /** The adapter kind and instance the message arrived on, for provenance. */
+  kind: string
+  instance: string
+  scope: Scope
+  /** The peer that admitted the message, or null when the scope carries none. */
+  peer: string | null
   senderId: string
   /** Shown beside the id when the transport declared one; never used as identity. */
   nickname: string
+  authorKind: AuthorKind
+  /** The message this one quotes, when it is a reply. */
+  replyTo: string | null
   /** What the sender said — no adapter header — cut to `CONTEXT_LINE_MAX` on one line. */
   text: string
   media: readonly MediaType[]
@@ -33,9 +43,18 @@ export function oneLine(text: string, limit = CONTEXT_LINE_MAX): string {
   return flat.length <= limit ? flat : flat.slice(0, limit)
 }
 
-/** One message as a line: who said it, what they said, and any media placeholder. */
+/** One message as a line: where it came from, who said it, and any media placeholder. */
 export function contextLine(message: BufferedMessage): string {
-  const who = message.nickname === '' ? message.senderId : `${message.senderId} (${message.nickname})`
+  const who = provenanceLine({
+    kind: message.kind,
+    instance: message.instance,
+    scope: message.scope,
+    peer: message.peer,
+    nickname: message.nickname,
+    authorId: message.senderId,
+    authorKind: message.authorKind,
+    replyTo: message.replyTo,
+  })
   const media = message.media.map((type) => `[${type}]`).join(' ')
   const said = message.text === '' ? media : media === '' ? message.text : `${message.text} ${media}`
   return said === '' ? `${who}:` : `${who}: ${said}`

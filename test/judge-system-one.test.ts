@@ -76,6 +76,9 @@ function judgeOf(
 
 function event(overrides: Partial<PipelineEvent> = {}): PipelineEvent {
   return {
+    kind: 'onebot',
+    instance: 'inst-a',
+    authorKind: 'person',
     eventKey: 'e1',
     scope: 'group',
     mentioned: { self: false, others: false, all: false },

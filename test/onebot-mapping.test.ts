@@ -31,7 +31,7 @@ function event(overrides: Partial<OneBotEvent> = {}): OneBotEvent {
 const noChain = (): undefined => undefined
 
 describe('what an onebot event becomes', () => {
-  test('a group message carries its group, its sender and a framed body', () => {
+  test('a group message carries its group, its sender and the text as sent', () => {
     const message = mapOneBotEvent(event(), config, noChain)!
     expect(message.source).toEqual({ kind: 'onebot', instance: 'onebot:a', peer: '12345', scope: 'group' })
     expect(message.sessionKey).toBe('group:12345')
@@ -39,7 +39,7 @@ describe('what an onebot event becomes', () => {
     expect(message.requestId).toBe('1')
     expect(message.eventKey).toBe('group:12345:1')
     expect(message.rawText).toBe('你好')
-    expect(message.body.text).toBe('[onebot from 名片 · 20002 · 1] 你好')
+    expect(message.body.text).toBe('你好')
     expect(message.author).toEqual({ senderId: '20002', kind: 'bot', personId: null })
     expect(message.transport.timestamp).toBe(1_700_000_000_000)
   })
@@ -163,7 +163,7 @@ describe('what an onebot event becomes', () => {
   test('a pure at with no text still becomes a message', () => {
     const message = mapOneBotEvent(event({ message: [{ type: 'at', data: { qq: '10001' } }] }), config, noChain)!
     expect(message.rawText).toBe('')
-    expect(message.body.text).toBe('[onebot from 名片 · 20002 · 1]')
+    expect(message.body.text).toBe('')
     expect(message.transport.mentioned.self).toBe(true)
   })
 })

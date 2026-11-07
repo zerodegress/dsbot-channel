@@ -5,6 +5,9 @@ import type { PipelineEvent } from '../src/pipeline.js'
 import { matchProblems } from '../src/match-spec.js'
 
 const event = (overrides: Partial<PipelineEvent> = {}): PipelineEvent => ({
+  kind: 'test',
+  instance: 'inst-a',
+  authorKind: 'person',
   eventKey: 'evt-1',
   scope: 'group',
   mentioned: { self: false, others: false, all: false },

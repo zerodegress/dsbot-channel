@@ -52,11 +52,14 @@ export function truncate(text: string, max: number): string {
   return Array.from(text).slice(0, max).join('')
 }
 
-/** What every provider sends: the body, its scope, its author and whether the bot was named. */
+/** What every provider sends: where the message came from, its author and whether the bot was named. */
 export function renderInput(event: PipelineEvent, maxChars: number): string {
   return [
+    `channel: ${event.kind}:${event.instance}`,
+    `peer: ${event.scope}:${event.peer ?? '-'}`,
     `scope: ${event.scope}`,
     `author: ${event.authorId ?? 'unknown'}`,
+    `authorKind: ${event.authorKind}`,
     `mentioned: ${event.mentioned.self || event.mentioned.all ? 'yes' : 'no'}`,
     'message:',
     truncate(event.text, maxChars),

@@ -257,7 +257,7 @@ Two entries fill that service; mount one of them **before** the gateway.
 | `model` | required | model id |
 | `maxChars` | `2000` (`system-one`), `6000` (`llm`) | body is truncated to this; one node's `context` is capped at it too |
 
-Both entries send the body, the scope, the author id, whether the bot was named and the node's `context` — no history, no tools — and retry once on `429` or `529` inside `pipeline.judgeTimeoutMs`. `llm` accepts bare JSON only. A second provider on one profile fails at load. Any other key fails the mount and is named in the error; a judge service from another package that reports no `needsQuestion` or `maxChars` is read as `false` / `2000`.
+Both entries send the channel (`<kind>:<instance>`), the peer, the scope, the author id and kind, whether the bot was named and the node's `context` — no history, no tools — and retry once on `429` or `529` inside `pipeline.judgeTimeoutMs`. `llm` accepts bare JSON only. A second provider on one profile fails at load. Any other key fails the mount and is named in the error; a judge service from another package that reports no `needsQuestion` or `maxChars` is read as `false` / `2000`.
 
 ## Score
 
