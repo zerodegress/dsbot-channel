@@ -54,6 +54,8 @@ export interface TurnStatsSnapshot {
   refused: number
   /** Turns that ended with an exception instead of one of the endings above. */
   failed: number
+  /** Turns a runtime replacement cut short; every one of them is also counted in `failed`. */
+  interrupted: number
   /** Outbound failures counted by the code the adapter reported. */
   sendFailures: Record<string, number>
   sampledAt: number
@@ -76,6 +78,7 @@ export class TurnStats {
   #ended = 0
   #refused = 0
   #failed = 0
+  #interrupted = 0
   readonly #sendFailures = new Map<string, number>()
 
   constructor(options: TurnStatsOptions = {}) {
@@ -154,6 +157,12 @@ export class TurnStats {
     this.#failed += 1
   }
 
+  /** A turn a runtime replacement cut short; it ended as a failure with its own code. */
+  interrupted(): void {
+    this.#failed += 1
+    this.#interrupted += 1
+  }
+
   sendFailed(code: string): void {
     this.#sendFailures.set(code, (this.#sendFailures.get(code) ?? 0) + 1)
   }
@@ -169,6 +178,7 @@ export class TurnStats {
       ended: this.#ended,
       refused: this.#refused,
       failed: this.#failed,
+      interrupted: this.#interrupted,
       sendFailures: Object.fromEntries(this.#sendFailures),
       sampledAt: this.#now(),
       recent: this.#recent.map((record) => ({ ...record })),

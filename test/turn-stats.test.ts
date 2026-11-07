@@ -15,6 +15,7 @@ describe('what core counts about the turns it ran', () => {
       ended: 0,
       refused: 0,
       failed: 0,
+      interrupted: 0,
       sendFailures: {},
       sampledAt: 1_000,
       recent: [],
@@ -51,6 +52,14 @@ describe('what core counts about the turns it ran', () => {
       failed: 1,
       sendFailures: { timeout: 2, forbidden: 1 },
     })
+  })
+
+  test('an interrupted turn is a failure with a counter of its own', () => {
+    const stats = new TurnStats({ now: () => 1 })
+    stats.interrupted()
+
+    expect(stats.snapshot()).toMatchObject({ failed: 1, interrupted: 1 })
+    expect(stats.snapshot().replied).toBe(0)
   })
 })
 
