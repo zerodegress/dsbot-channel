@@ -115,6 +115,16 @@ describe('sending a file over the OneBot api', () => {
     if (local.ok && again.ok) expect(local.messageId).not.toBe(again.messageId)
   })
 
+  test('an upload that times out is not retryable', async () => {
+    vi.stubGlobal('fetch', () =>
+      Promise.reject(Object.assign(new Error('timed out'), { name: 'TimeoutError' })),
+    )
+    const onebot = await started(false)
+
+    const failed = await onebot.send(send('group:1', { handle: 'token-1', name: 'a.txt' }))
+    expect(failed).toMatchObject({ ok: false, code: 'timeout', retryable: false })
+  })
+
   test('a file without a name is refused before any call', async () => {
     let called = 0
     vi.stubGlobal('fetch', async () => {

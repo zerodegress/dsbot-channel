@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from 'vitest'
 import { createServer, request as httpRequest } from 'node:http'
+import { WebSocketServer } from 'ws'
 import type { AddressInfo } from 'node:net'
 import { instancePort } from './ports.js'
 import { OneBotAdapter } from '../src/adapters/onebot/adapter.js'
@@ -402,6 +403,59 @@ describe('the onebot sender', () => {
     const { adapter } = await startAdapter({ accessToken: REF, api: { url: `http://127.0.0.1:${apiPort}`, timeoutMs: 1000 } })
     const sent = await adapter.send({ target: 'group:1', eventId: 'e', body: 'x', sender: 'b', instance: 'i' })
     expect(sent).toMatchObject({ ok: false, code: 'unauthorized', retryable: false })
+  })
+
+  test('a send that times out is not retryable', async () => {
+    const api = createServer((request) => {
+      request.resume()
+    })
+    await new Promise<void>((resolve) => api.listen(0, '127.0.0.1', resolve))
+    const apiPort = (api.address() as AddressInfo).port
+    stops.push(async () => {
+      api.closeAllConnections()
+      api.close()
+    })
+
+    const { adapter } = await startAdapter({
+      accessToken: REF,
+      api: { url: `http://127.0.0.1:${apiPort}`, timeoutMs: 1000 },
+      sendTimeoutMs: 50,
+    })
+    const sent = await adapter.send({ target: 'group:1', eventId: 'e', body: 'x', sender: 'b', instance: 'i' })
+    expect(sent).toMatchObject({ ok: false, code: 'timeout', retryable: false })
+  })
+
+  test('a websocket send that times out is not retryable either', async () => {
+    const server = new WebSocketServer({ host: '127.0.0.1', port: 0 })
+    await new Promise<void>((resolve) => server.once('listening', () => resolve()))
+    const socketPort = (server.address() as AddressInfo).port
+    server.on('connection', (socket) => {
+      socket.on('message', () => undefined)
+    })
+    stops.push(async () => {
+      for (const socket of server.clients) socket.terminate()
+      await new Promise<void>((resolve) => server.close(() => resolve()))
+    })
+
+    const adapter = new OneBotAdapter(
+      config({
+        protocol: 'ws-forward',
+        api: { url: `ws://127.0.0.1:${socketPort}`, timeoutMs: 1000 },
+        sendTimeoutMs: 50,
+      }),
+    )
+    adapter.checkConfig()
+    const handle = await adapter.start({
+      onMessage: () => Promise.resolve({ ok: true }),
+      resolveSecret: () => Promise.resolve(undefined),
+    })
+    stops.push(handle.stop)
+    await waitFor(() => {
+      const health = adapter.status().health
+      return health.kind === 'connection' && health.state === 'online'
+    })
+    const sent = await adapter.send({ target: 'group:1', eventId: 'e', body: 'x', sender: 'b', instance: 'i' })
+    expect(sent).toMatchObject({ ok: false, code: 'timeout', retryable: false })
   })
 
   test('an unaddressable target is refused before any call', async () => {
