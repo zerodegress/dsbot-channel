@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-11-07
+
+### Fixed
+
+- A turn that is still running when the adapter is unloaded is now recorded as `failed` with `code: runtime_replaced` and counted under `interrupted` in the turn snapshot, instead of being dropped without a trace. One warning per adapter runtime names the reply target and the request.
+- A send that times out is no longer reported as retryable. The peer may already have run the turn, so inviting a retry produced a second turn for the same message. This covers the p2p paths and the four OneBot exits (message and upload, HTTP and WebSocket).
+
 ## [0.5.0] - 2026-11-06
 
 ### Added
