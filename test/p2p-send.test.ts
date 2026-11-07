@@ -22,6 +22,7 @@ afterEach(async () => {
   while (listeners.length) await listeners.pop()!.close()
   while (servers.length) {
     const server = servers.pop()!
+    server.closeAllConnections()
     await new Promise<void>((resolve) => server.close(() => resolve()))
   }
 })
@@ -142,6 +143,21 @@ describe('a peer reached by address behind a name router', () => {
     expect(signEnvelope(SECRET, JSON.parse(seen.body) as Envelope)).toBe(seen.headers['x-p2p-signature'])
   })
 
+  test('a timeout behind the name router is not retryable either', async () => {
+    const server = createServer((request) => {
+      request.resume()
+    })
+    servers.push(server)
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()))
+    const address = server.address() as AddressInfo
+    const result = await sendToPeer({
+      ...base(`http://127.0.0.1:${address.port}`),
+      peer: { ...base(`http://127.0.0.1:${address.port}`).peer, host: 'peer.example' },
+      timeoutMs: 50,
+    })
+    expect(result).toMatchObject({ ok: false, code: 'timeout', retryable: false })
+  })
+
   test('a refusal from behind the name router still reads as forbidden', async () => {
     const target = await capture(403)
 
@@ -250,14 +266,14 @@ describe('failures are told apart', () => {
     expect(result).toMatchObject({ ok: false, code: 'busy', retryable: true })
   })
 
-  test('a slow peer is reported as a timeout, and it is retryable', async () => {
+  test('a slow peer is reported as a timeout, and a timeout is not retryable', async () => {
     const fetchImpl = (): Promise<Response> => {
       const error = new Error('timed out')
       error.name = 'TimeoutError'
       return Promise.reject(error)
     }
     const result = await sendToPeer({ ...base('http://127.0.0.1:1'), timeoutMs: 1, fetchImpl: fetchImpl as never })
-    expect(result).toMatchObject({ ok: false, code: 'timeout', retryable: true })
+    expect(result).toMatchObject({ ok: false, code: 'timeout', retryable: false })
   })
 
   test('a named file travels as a third element and the signature covers it', async () => {

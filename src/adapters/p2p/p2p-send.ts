@@ -96,7 +96,7 @@ function postWithHost(
     )
     request.on('error', (error: { name?: string; code?: string }) => {
       if (error.name === 'AbortError' || error.name === 'TimeoutError' || error.code === 'ABORT_ERR') {
-        resolve(failure('timeout', true, 'the peer did not answer in time'))
+        resolve(failure('timeout', false, 'the peer did not answer in time'))
         return
       }
       resolve(failure('unreachable', true, 'the peer could not be reached'))
@@ -163,7 +163,7 @@ export async function sendToPeer(input: P2PSendInput): Promise<SendResult> {
       answered = { status: response.status, body: parsed }
     } catch (error) {
       const name = (error as { name?: string }).name
-      if (name === 'TimeoutError' || name === 'AbortError') return failure('timeout', true, 'the peer did not answer in time')
+      if (name === 'TimeoutError' || name === 'AbortError') return failure('timeout', false, 'the peer did not answer in time')
       return failure('unreachable', true, 'the peer could not be reached')
     }
   } else {
