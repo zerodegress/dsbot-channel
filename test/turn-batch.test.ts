@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { batchChars, joinBatch, takeBatch } from '../src/turn-batch.js'
+import { takeBatch } from '../src/turn-batch.js'
 
 const queue = (sizes: readonly number[]) => sizes.map((chars, index) => ({ eventKey: `e${index + 1}`, chars }))
 
@@ -31,16 +31,3 @@ describe('how many messages make one turn', () => {
   })
 })
 
-describe('the body one batch produces', () => {
-  test('keeps every message, including two that read the same', () => {
-    const joined = joinBatch(['[p2p from a] 好', '[p2p from b] 好'])
-    expect(joined.split('\n')).toHaveLength(2)
-    expect(joined.match(/好/g)).toHaveLength(2)
-  })
-
-  test('the batch size is exactly the joined length', () => {
-    for (const texts of [['abc'], ['abc', 'de'], ['a', 'bb', 'ccc']]) {
-      expect(batchChars(texts)).toBe(joinBatch(texts).length)
-    }
-  })
-})

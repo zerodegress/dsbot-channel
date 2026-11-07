@@ -75,7 +75,7 @@ export interface PolicySettings extends PolicyConfig {
 
 /** The non-message classes a profile may let start a turn; a meta event or a self echo never can. */
 /** The transport classes core knows how to turn on; an action class is the adapter's own. */
-export const TURNABLE_EVENTS = [
+const TURNABLE_EVENTS = [
   'notice.group_recall',
   'notice.friend_recall',
   'notice.group_ban',
@@ -862,7 +862,7 @@ async function checkAnchors(
 
 /** Starts only the adapters the profile declares; an empty list starts nothing. */
 /** How the window reads time and schedules itself; only tests hand in their own clock. */
-export interface ChannelDeps {
+interface ChannelDeps {
   now?: (() => number) | undefined
   setTimer?: ((callback: () => void, ms: number) => unknown) | undefined
   clearTimer?: ((handle: unknown) => void) | undefined
@@ -872,7 +872,7 @@ export async function apply(ctx: Context, raw: unknown): Promise<void> {
   return applyWith(ctx, raw, {})
 }
 
-export async function applyWith(ctx: Context, raw: unknown, options: ChannelDeps = {}): Promise<void> {
+async function applyWith(ctx: Context, raw: unknown, options: ChannelDeps = {}): Promise<void> {
   const clock = options.now ?? (() => Date.now())
   const setTimer = options.setTimer ?? ((callback: () => void, ms: number) => setTimeout(callback, ms))
   const clearTimer = options.clearTimer ?? ((handle: unknown) => clearTimeout(handle as ReturnType<typeof setTimeout>))
