@@ -320,7 +320,7 @@ describe('plugin lifecycle', () => {
 })
 
 describe('unloading while a turn is in flight', () => {
-  test('aborts the signal the controller was handed and starts no further prompt', async () => {
+  test('records the turn a reload cut short and warns about it once', async () => {
     const signals: AbortSignal[] = []
     const prompts: string[] = []
     const ctx = await contextWithSessions({
@@ -340,6 +340,9 @@ describe('unloading while a turn is in flight', () => {
     })
     await ctx.plugin(registryPlugin)
     const fork = await ctx.plugin(entry.default, config())
+    const turns = ctx.get('dsbot-channel.turns') as {
+      snapshot(): { failed: number; interrupted: number; recent: { outcome: string; code?: string }[] }
+    }
     const port = (ctx.get('dsbot-channel.peers') as Listener[])[0]!.address().port
 
     expect(await post(port, message)).toBe(200)
@@ -348,9 +351,45 @@ describe('unloading while a turn is in flight', () => {
     await fork.dispose()
 
     expect(signals[0]?.aborted).toBe(true)
-    await new Promise((resolve) => setTimeout(resolve, 30))
+    await waitFor(() => turns.snapshot().interrupted === 1)
     expect(prompts).toHaveLength(1)
-    expect(warnings.filter((line) => line.includes('the peer sessions were disposed'))).toEqual([])
+    const snapshot = turns.snapshot()
+    expect(snapshot.failed).toBe(1)
+    expect(snapshot.recent.at(-1)).toMatchObject({ outcome: 'failed', code: 'runtime_replaced' })
+    const lines = warnings.filter((line) => line.includes('interrupted by a runtime reload'))
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toContain('inst-b')
+    expect(lines[0]).toContain('evt-1')
+  })
+
+  test('a turn that ends on its own leaves the interrupted count alone', async () => {
+    let prompted: string | undefined
+    const ctx = await contextWithSessions({
+      create: () => Promise.resolve({ sessionId: 'session-1' }),
+      prompt: (request) => {
+        prompted = (request as { sessionId: string }).sessionId
+        return Promise.resolve({ accepted: true })
+      },
+    })
+    await ctx.plugin(registryPlugin)
+    const fork = await ctx.plugin(entry.default, config())
+    const turns = ctx.get('dsbot-channel.turns') as {
+      snapshot(): { empty: number; interrupted: number; recent: { code?: string }[] }
+    }
+    const port = (ctx.get('dsbot-channel.peers') as Listener[])[0]!.address().port
+
+    expect(await post(port, message)).toBe(200)
+    await waitFor(() => prompted !== undefined)
+    ctx.emit('session/event', { id: prompted } as never, { type: 'turn/start' } as never)
+    ctx.emit('session/event', { id: prompted } as never, { type: 'turn/end' } as never)
+    await waitFor(() => turns.snapshot().empty === 1)
+
+    expect(turns.snapshot().interrupted).toBe(0)
+    expect(turns.snapshot().recent.some((one) => one.code === 'runtime_replaced')).toBe(false)
+
+    await fork.dispose()
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    expect(turns.snapshot().interrupted).toBe(0)
   })
 
   test('still warns about a turn that fails for its own reason', async () => {

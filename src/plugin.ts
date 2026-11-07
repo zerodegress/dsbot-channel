@@ -705,6 +705,8 @@ interface ChannelRuntime {
   delivery?: Delivery | undefined
   /** Set when the default bot rule had to fall back: warn once, then stay quiet. */
   mentionFallback: { pending: boolean; warned: boolean }
+  /** Set when a runtime replacement interrupted a turn: warn once, then stay quiet. */
+  replaced: { warned: boolean }
 }
 
 function asRecord(raw: unknown): Record<string, unknown> {
@@ -1381,6 +1383,7 @@ async function applyWith(ctx: Context, raw: unknown, options: ChannelDeps = {}):
         context,
         delivery,
         mentionFallback: { pending: declaredGroupBots === undefined && !mentionCapable, warned: false },
+        replaced: { warned: false },
       }
       const onMessage = async (message: InboundMessage): Promise<InboundVerdict> => {
         // Identity is a property of the message, so it is stamped before anything may refuse it,
@@ -1539,7 +1542,26 @@ async function applyWith(ctx: Context, raw: unknown, options: ChannelDeps = {}):
           }
           setTimer(() => {
             void runTurn(runtime, first, batch.slice(1)).catch((error: unknown) => {
-              if (runtime.sessions.disposed) return
+              if (runtime.sessions.disposed) {
+                turns.interrupted()
+                turns.close({
+                  eventKey: first.eventKey,
+                  bot: adapter.botName,
+                  channel: adapter.channel,
+                  sessionKey: first.sessionKey,
+                  outcome: 'failed',
+                  code: 'runtime_replaced',
+                  mergedKeys: batch.map((one) => one.eventKey),
+                })
+                if (!runtime.replaced.warned) {
+                  runtime.replaced.warned = true
+                  warn(
+                    `dsbot-channel: peer turn for ${first.replyTarget} (request ${first.requestId}) ` +
+                      'was interrupted by a runtime reload',
+                  )
+                }
+                return
+              }
               const code = error instanceof AnchorTurnError ? error.code : undefined
               turns.failed()
               turns.close({
