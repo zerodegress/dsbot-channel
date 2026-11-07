@@ -1319,11 +1319,7 @@ describe('closing a peer conversation', () => {
       const turns = mounted.ctx.get('dsbot-channel.turns') as {
         snapshot(): { recent: { outcome: string; merged: number; mergedKeys: string[] }[] }
       }
-      const deadline = Date.now() + 8000
-      while (!turns.snapshot().recent.some((one) => one.outcome === 'ended')) {
-        if (Date.now() > deadline) throw new Error('the quiet batch never closed')
-        await new Promise((resolve) => setTimeout(resolve, 10))
-      }
+      await waitFor(() => turns.snapshot().recent.some((one) => one.outcome === 'ended'), 8000)
       const record = turns.snapshot().recent.find((one) => one.outcome === 'ended')!
       expect(record.merged).toBe(2)
       expect(record.mergedKeys).toHaveLength(2)

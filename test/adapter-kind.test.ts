@@ -196,16 +196,24 @@ describe('the kind a transport answers to', () => {
   })
 })
 
+async function waitFor(check: () => boolean, timeoutMs = 1000): Promise<void> {
+  const started = Date.now()
+  while (!check()) {
+    if (Date.now() - started > timeoutMs) throw new Error('timed out waiting for the turn')
+    await new Promise((resolve) => setTimeout(resolve, 5))
+  }
+}
+
+/** Lets every already-scheduled timer run, so a turn that must not start has had its chance. */
+const drain = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0))
+
 describe('the session key an adapter supplies', () => {
   test('a group key reaches a turn and is billed there, not under a peer pool', async () => {
     verdicts.length = 0
     const { prompts } = await mountPrompted('x-demo', 'x-group')
 
     expect(verdicts).toEqual([{ ok: true }])
-    const started = Date.now()
-    while (prompts.length === 0 && Date.now() - started < 1000) {
-      await new Promise((resolve) => setTimeout(resolve, 5))
-    }
+    await waitFor(() => prompts.length > 0)
     expect(prompts).toHaveLength(1)
   })
 
@@ -215,7 +223,8 @@ describe('the session key an adapter supplies', () => {
 
     expect(verdicts).toHaveLength(1)
     expect(verdicts[0]).toMatchObject({ ok: false, code: 'session_key_invalid' })
-    await new Promise((resolve) => setTimeout(resolve, 10))
+    await drain()
+    await drain()
     expect(prompts).toHaveLength(0)
   })
 })
@@ -226,7 +235,7 @@ describe('a media reference a third-party adapter carries', () => {
     const { prompts } = await mountPrompted('x-media', 'x-media')
 
     expect(verdicts).toEqual([{ ok: true }])
-    await new Promise((resolve) => setTimeout(resolve, 10))
+    await waitFor(() => prompts.length > 0)
     expect(prompts).toHaveLength(1)
     expect(messages.at(-1)?.body.media[0]).toEqual({
       type: 'image',
