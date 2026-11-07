@@ -140,6 +140,17 @@ async function mount(policy: Record<string, unknown>, adapter = 'x-group'): Prom
   return { prompts, created }
 }
 
+async function waitFor(check: () => boolean, timeoutMs = 1000): Promise<void> {
+  const started = Date.now()
+  while (!check()) {
+    if (Date.now() - started > timeoutMs) throw new Error('timed out waiting for the turn')
+    await new Promise((resolve) => setTimeout(resolve, 5))
+  }
+}
+
+/** Lets every already-scheduled timer run, so a turn that must not start has had its chance. */
+const drain = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0))
+
 describe('a group message that names nobody', () => {
   test('is refused as not_addressed when the profile requires a mention', async () => {
     queue = [message({ self: false, others: true, all: false }, 'g-1')]
@@ -150,7 +161,8 @@ describe('a group message that names nobody', () => {
     expect(verdicts[0]).toMatchObject({ ok: false, code: 'rejected' })
     const verdict = verdicts[0]!
     if (!verdict.ok) expect(verdict.reason).toContain('not_addressed')
-    await new Promise((resolve) => setTimeout(resolve, 10))
+    await drain()
+    await drain()
     expect(prompts).toHaveLength(0)
     expect(created).toEqual([])
   })
@@ -161,7 +173,7 @@ describe('a group message that names nobody', () => {
     const { prompts } = await mount({ requireMention: true })
 
     expect(verdicts).toEqual([{ ok: true }])
-    await new Promise((resolve) => setTimeout(resolve, 10))
+    await waitFor(() => prompts.length > 0)
     expect(prompts).toHaveLength(1)
   })
 
@@ -171,7 +183,7 @@ describe('a group message that names nobody', () => {
     const { prompts } = await mount({})
 
     expect(verdicts).toEqual([{ ok: true }])
-    await new Promise((resolve) => setTimeout(resolve, 10))
+    await waitFor(() => prompts.length > 0)
     expect(prompts).toHaveLength(1)
   })
 })
