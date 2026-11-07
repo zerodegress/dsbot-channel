@@ -27,7 +27,6 @@ export class TurnQueue<T> {
   push(message: QueuedMessage<T>, now: number): QueuedMessage<T>[] | undefined {
     this.#queue.push(message)
     if (this.#openedAt === undefined) this.#openedAt = now
-    if (this.windowMs === 0) return this.#take(now)
     const fits = takeBatch(this.#queue, this.limits)
     if (fits < this.#queue.length || this.#queue.length >= this.limits.maxBatch) return this.#take(now)
     return undefined

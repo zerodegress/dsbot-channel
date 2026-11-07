@@ -1,9 +1,9 @@
 import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { afterEach, describe, expect, test } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
-import { applyWith } from '../src/plugin.js'
+import entry from '../src/index.js'
 import { defineAdapterPlugin } from '../src/adapter-registry.js'
 import { registryPlugin } from '../src/registry-plugin.js'
 import { NO_MEDIA, buildListenerHealth, buildStatus } from '../src/adapter-status.js'
@@ -35,6 +35,11 @@ function note(overrides: Partial<Impression> = {}): Impression {
   const merged = { ...base, ...overrides }
   return { ...merged, id: impressionId(merged) }
 }
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(AT)
+})
 
 let ports: AdapterPorts | undefined
 
@@ -212,11 +217,7 @@ async function mount(
   await ctx.plugin(
     defineAdapterPlugin({ kind: 'x-group', create: () => new StubAdapter(options.scopelessAdapter === true) }),
   )
-  const probe = {
-    name: 'probe-entry',
-    apply: (scope: Context, config: unknown) => applyWith(scope, config, { now: () => AT }),
-  }
-  await ctx.plugin(probe, {
+  await ctx.plugin(entry, {
     ...(options.impressions === undefined ? {} : { impressions: options.impressions }),
     ...(options.identity === undefined ? {} : { identity: options.identity }),
     ...(options.turn === undefined ? {} : { turn: options.turn }),

@@ -25,13 +25,3 @@ export function takeBatch(pending: readonly PendingMessage[], limits: BatchLimit
   return taken
 }
 
-/** Joins one batch into the text a turn reads, keeping each message's own line intact. */
-export function joinBatch(texts: readonly string[]): string {
-  return texts.join('\n')
-}
-
-/** The characters a batch occupies once joined: the parts plus one newline between each. */
-export function batchChars(texts: readonly string[]): number {
-  if (texts.length === 0) return 0
-  return texts.reduce((sum, text) => sum + text.length, 0) + texts.length - 1
-}

@@ -40,7 +40,8 @@ describe('the queue that feeds a merged turn', () => {
 
   test('a zero window answers every message on its own', () => {
     const queue = new TurnQueue<string>({ maxBatch: 10, maxChars: 100 }, 0)
-    expect(queue.push(one('a'), 0)?.map((item) => item.eventKey)).toEqual(['a'])
+    expect(queue.push(one('a'), 0)).toBeUndefined()
+    expect(queue.due(0)?.map((item) => item.eventKey)).toEqual(['a'])
     expect(queue.pending).toBe(0)
   })
 })

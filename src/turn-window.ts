@@ -62,11 +62,6 @@ export class TurnWindows<T> {
     this.#held.clear()
   }
 
-  get pending(): number {
-    let total = 0
-    for (const held of this.#held.values()) total += held.queue.pending
-    return total
-  }
 
   #open(key: string, held: Held<T>, flush: (batch: readonly T[]) => void): void {
     if (held.queue.pending === 0 || held.timer !== undefined) return

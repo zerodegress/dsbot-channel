@@ -3,7 +3,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { ConfigError } from './config.js'
 
-export interface BotSegment {
+interface BotSegment {
   sessionId?: unknown
   endedAt?: unknown
 }
@@ -15,21 +15,18 @@ export interface BotRecord {
   segments?: unknown
 }
 
-export const ANCHOR_CODES = [
-  'session_unresolved',
-  'session_ambiguous',
-  'session_stale',
-  'session_unknown',
-  'session_anchor_conflict',
-] as const
-
-export type AnchorCode = (typeof ANCHOR_CODES)[number]
+export type AnchorCode =
+  | 'session_unresolved'
+  | 'session_ambiguous'
+  | 'session_stale'
+  | 'session_unknown'
+  | 'session_anchor_conflict'
 
 export type AnchorResult =
   | { ok: true; sessionId: string }
   | { ok: false; code: AnchorCode; reason: string }
 
-export interface SessionAnchorOptions {
+interface SessionAnchorOptions {
   channel: string
   botName?: string
   session?: string
@@ -77,12 +74,12 @@ export async function readBots(path: string): Promise<BotRecord[]> {
 }
 
 /** The segment a bot is in now: `sessionId`, else its first id. */
-export function currentSessionOf(bot: BotRecord): string | undefined {
+function currentSessionOf(bot: BotRecord): string | undefined {
   return stringOf(bot.sessionId) ?? stringOf(bot.id)
 }
 
 /** Segments the bot has left, by their recorded id. */
-export function endedSessionsOf(bot: BotRecord): Set<string> {
+function endedSessionsOf(bot: BotRecord): Set<string> {
   const ended = new Set<string>()
   if (!Array.isArray(bot.segments)) return ended
   for (const segment of bot.segments as readonly unknown[]) {
@@ -124,23 +121,6 @@ export class SessionAnchor {
     this.#adapterIndex = options.adapterIndex
     this.#followed = options.followed ?? []
     this.#warn = options.warn
-  }
-
-  get channel(): string {
-    return this.#channel
-  }
-
-  get botName(): string | undefined {
-    return this.#botName
-  }
-
-  get pinnedSession(): string | undefined {
-    return this.#session
-  }
-
-  /** True when this adapter follows a Bot instead of pinning a session. */
-  get followsBot(): boolean {
-    return this.#botName !== undefined
   }
 
   /** Resolves the session for one turn; reads the roster anew every time. */
