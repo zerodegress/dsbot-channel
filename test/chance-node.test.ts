@@ -8,6 +8,9 @@ import { SessionPipelines } from '../src/session-pipeline.js'
 
 function event(eventKey: string): PipelineEvent {
   return {
+    kind: 'test',
+    instance: 'inst-a',
+    authorKind: 'person',
     eventKey,
     scope: 'group',
     mentioned: { self: false, others: false, all: false },

@@ -183,7 +183,7 @@ A judge enters as one node of the pipeline, not as a gate: without `allowAtLeast
 
 A key other than these four fails the mount and is named in the error. A judge service from another package that reports no `needsQuestion` or `maxChars` counts as `false` and `2000`: its nodes take a `context` of 2000 code points at most and no `question`.
 
-The provider sets no timer of its own; `pipeline.judgeTimeoutMs` bounds the call. A `429` or `529` is retried once. Only the body, the scope, the author id, whether the bot was named and the node's `context` are sent — no history, no tools. `llm` accepts bare JSON only; a fenced block fails the verdict.
+The provider sets no timer of its own; `pipeline.judgeTimeoutMs` bounds the call. A `429` or `529` is retried once. Only the channel (`<kind>:<instance>`), the peer, the scope, the author id and kind, whether the bot was named, the message body and the node's `context` are sent — no history, no tools. `llm` accepts bare JSON only; a fenced block fails the verdict.
 
 ## Score provider
 
@@ -262,7 +262,7 @@ config:
       - { id: roll, type: chance, when: { ownRecent: false }, probability: 0.99, outcome: deny }
 ```
 
-A key other than these in `question` fails the mount and names the node and the field. One `context` may total `maxChars` code points, mapping names included; an empty name or value, another type or an over-long one fails the mount. `context` carries what the profile knows, not what happened: the body, the scope, the author and whether the bot was named are sent already, and history, sessions and tools are never read. `llm` renders it after the message facts; `system-one` sends it as `state.context`.
+A key other than these in `question` fails the mount and names the node and the field. One `context` may total `maxChars` code points, mapping names included; an empty name or value, another type or an over-long one fails the mount. `context` carries what the profile knows, not what happened: the channel, the peer, the scope, the author id and kind, whether the bot was named and the message body are sent already, and history, sessions and tools are never read. `llm` renders it after the message facts; `system-one` sends it as `state.context`.
 
 `question`, `context`, `probability`, `outcome`, `test`, `when`, `restrictSkip` and `mayRestrict` may be written in `pipeline.global` and in an adapter's `insert` and `override`. A session layer's `insert` takes only `id`, `type`, `after` and `before`, so it carries none of them; a session's `override` may set them.
 

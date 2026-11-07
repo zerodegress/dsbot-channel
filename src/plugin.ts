@@ -14,6 +14,7 @@ import { buildIdentity } from './identity.js'
 import type { IdentityGraph, MountedAccountSpace } from './identity.js'
 import { OwnRecent } from './own-recent.js'
 import { ContextBuffer, DEFAULT_CONTEXT_CHARS, DEFAULT_CONTEXT_MESSAGES, renderContext } from './context-buffer.js'
+import { provenanceLine } from './provenance.js'
 import type { ContextLimits } from './context-buffer.js'
 import { ConfigError, validateConfig } from './config.js'
 import type { AdapterCheckSettings, AdapterHandle, ChannelAdapter, InboundMessage, InboundVerdict } from './contract.js'
@@ -1110,6 +1111,21 @@ async function applyWith(ctx: Context, raw: unknown, options: ChannelDeps = {}):
     return found?.value
   }
 
+  /** One message as the turn reads it: the provenance line core writes, then the body. */
+  const turnLine = (one: InboundMessage): string => {
+    const header = provenanceLine({
+      kind: one.source.kind,
+      instance: one.source.instance,
+      scope: one.source.scope,
+      peer: one.source.peer,
+      nickname: one.declared.nickname,
+      authorId: one.author.senderId,
+      authorKind: one.author.kind,
+      replyTo: one.transport.isReply ? one.body.replyTo : null,
+    })
+    return one.body.text.length === 0 ? header : `${header} ${one.body.text}`
+  }
+
   const runTurn = async (
     runtime: ChannelRuntime,
     message: InboundMessage,
@@ -1188,8 +1204,8 @@ async function applyWith(ctx: Context, raw: unknown, options: ChannelDeps = {}):
         },
         text:
           blocks.length === 0
-            ? [message, ...rest].map((one) => one.body.text).join('\n')
-            : `${blocks.join('\n')}\n\n${[message, ...rest].map((one) => one.body.text).join('\n')}`,
+            ? [message, ...rest].map(turnLine).join('\n')
+            : `${blocks.join('\n')}\n\n${[message, ...rest].map(turnLine).join('\n')}`,
       })
       if (turnRef.suppressed) {
         if (turnRef.declined === true) {
@@ -1423,10 +1439,13 @@ async function applyWith(ctx: Context, raw: unknown, options: ChannelDeps = {}):
         if (kind === 'message') ownRecent.touch(adapter.channel, message.sessionKey)
         const event: PipelineEvent = {
           eventKey: message.eventKey,
+          kind: message.source.kind,
+          instance: message.source.instance,
           scope: message.source.scope,
           mentioned: message.transport.mentioned,
           text: message.rawText,
           authorId: message.author.senderId,
+          authorKind: message.author.kind,
           ...(message.source.peer === null ? {} : { peer: message.source.peer }),
           replyToMe: message.replyToMe === true,
           ownRecent: kind === 'message' && ownRecent.recent(adapter.channel, message.sessionKey),
@@ -1481,8 +1500,14 @@ async function applyWith(ctx: Context, raw: unknown, options: ChannelDeps = {}):
           if (message.event?.postType !== 'message_sent') {
             runtime.context.record(`${adapter.botName}|${message.sessionKey}`, {
               eventKey: message.eventKey,
+              kind: message.source.kind,
+              instance: message.source.instance,
+              scope: message.source.scope,
+              peer: message.source.peer,
               senderId: message.author.senderId,
               nickname: message.declared.nickname,
+              authorKind: message.author.kind,
+              replyTo: message.transport.isReply ? message.body.replyTo : null,
               text: message.rawText,
               media: message.body.media.map((one) => one.type),
             })
@@ -1515,8 +1540,14 @@ async function applyWith(ctx: Context, raw: unknown, options: ChannelDeps = {}):
         if (kind === 'message' && message.source.scope === 'group') {
           runtime.context.record(`${adapter.botName}|${message.sessionKey}`, {
             eventKey: message.eventKey,
+            kind: message.source.kind,
+            instance: message.source.instance,
+            scope: message.source.scope,
+            peer: message.source.peer,
             senderId: message.author.senderId,
             nickname: message.declared.nickname,
+            authorKind: message.author.kind,
+            replyTo: message.transport.isReply ? message.body.replyTo : null,
             text: message.rawText,
             media: message.body.media.map((one) => one.type),
           })

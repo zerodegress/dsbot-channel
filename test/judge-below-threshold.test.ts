@@ -3,7 +3,7 @@ import { buildPipeline } from '../src/build-pipeline.js'
 import type { PipelineDeps } from '../src/build-pipeline.js'
 import { checkPipeline } from '../src/pipeline-config.js'
 
-const event = { eventKey: 'peer-a:m1', scope: 'p2p' as const, mentioned: { self: false, others: false, all: false }, text: 'hello' }
+const event = { kind: 'test', instance: 'inst-a', authorKind: 'person' as const, eventKey: 'peer-a:m1', scope: 'p2p' as const, mentioned: { self: false, others: false, all: false }, text: 'hello' }
 
 const deps = (score: number, prepare: PipelineDeps['prepare'] = () => {}): PipelineDeps => ({
   denyRules: [{ id: 'noise', reason: 'system noise', matches: () => false }],

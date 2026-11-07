@@ -31,7 +31,7 @@ function event(overrides: Partial<OneBotEvent> = {}): OneBotEvent {
 const noChain = (): undefined => undefined
 
 describe('what an onebot event becomes', () => {
-  test('a group message carries its group, its sender and a framed body', () => {
+  test('a group message carries its group, its sender and the text as sent', () => {
     const message = mapOneBotEvent(event(), config, noChain)!
     expect(message.source).toEqual({ kind: 'onebot', instance: 'onebot:a', peer: '12345', scope: 'group' })
     expect(message.sessionKey).toBe('group:12345')
@@ -39,7 +39,7 @@ describe('what an onebot event becomes', () => {
     expect(message.requestId).toBe('1')
     expect(message.eventKey).toBe('group:12345:1')
     expect(message.rawText).toBe('你好')
-    expect(message.body.text).toBe('[onebot from 名片 · 20002 · 1] 你好')
+    expect(message.body.text).toBe('你好')
     expect(message.author).toEqual({ senderId: '20002', kind: 'bot', personId: null })
     expect(message.transport.timestamp).toBe(1_700_000_000_000)
   })
@@ -163,7 +163,7 @@ describe('what an onebot event becomes', () => {
   test('a pure at with no text still becomes a message', () => {
     const message = mapOneBotEvent(event({ message: [{ type: 'at', data: { qq: '10001' } }] }), config, noChain)!
     expect(message.rawText).toBe('')
-    expect(message.body.text).toBe('[onebot from 名片 · 20002 · 1]')
+    expect(message.body.text).toBe('')
     expect(message.transport.mentioned.self).toBe(true)
   })
 })
@@ -184,7 +184,7 @@ describe('the non-message events a link reads', () => {
     expect(notice.kind).toBe('notice')
     expect(notice.event).toEqual({ postType: 'notice', type: 'group_recall' })
     expect(notice.sessionKey).toBe('group:12345')
-    expect(notice.rawText).toBe('[onebot notice: group_recall] user 20002 recalled message 30003 in group 12345')
+    expect(notice.rawText).toBe('notice: group_recall user 20002 recalled message 30003 in group 12345')
     expect(notice.body).toEqual({ text: notice.rawText, media: [], replyTo: null })
     expect(notice.adapter).toEqual({})
   })
@@ -215,7 +215,7 @@ describe('the non-message events a link reads', () => {
     )!
     expect(ban.kind).toBe('notice')
     expect(ban.event).toEqual({ postType: 'notice', type: 'group_ban', subType: 'ban' })
-    expect(ban.rawText).toBe('[onebot notice: group_ban] operator 10001 banned user 20002 in group 12345')
+    expect(ban.rawText).toBe('notice: group_ban operator 10001 banned user 20002 in group 12345')
   })
 
   test('a friend request keeps its comment on one bounded line', () => {
@@ -234,7 +234,7 @@ describe('the non-message events a link reads', () => {
     )!
     expect(ask.kind).toBe('request')
     expect(ask.sessionKey).toBe('peer:20002')
-    expect(ask.rawText).toBe('[onebot request: friend] user 20002 asked to be a friend: hello world')
+    expect(ask.rawText).toBe('request: friend user 20002 asked to be a friend: hello world')
     expect(ask.rawText).not.toContain('\n')
   })
 
@@ -252,7 +252,7 @@ describe('the non-message events a link reads', () => {
     )!
     expect(sent.kind).toBe('notice')
     expect(sent.event).toEqual({ postType: 'message_sent', type: 'sent' })
-    expect(sent.rawText).toBe('[onebot sent: group] message 50005 in 12345')
+    expect(sent.rawText).toBe('sent: group message 50005 in 12345')
   })
 
   test('a heartbeat is a meta event with no conversation', () => {
@@ -269,7 +269,34 @@ describe('the non-message events a link reads', () => {
     )!
     expect(beat.kind).toBe('meta')
     expect(beat.sessionKey).toBe('peer:10001')
-    expect(beat.rawText).toBe('[onebot meta: heartbeat] account 10001')
+    expect(beat.rawText).toBe('meta: heartbeat account 10001')
+  })
+
+  test('no non-message event carries an adapter header into the text core reads', () => {
+    const events = [
+      recall(),
+      event({ post_type: 'request', request_type: 'friend', comment: 'hello world', time: 1_700_000_300 }),
+      event({
+        post_type: 'meta_event',
+        meta_event_type: 'heartbeat',
+        group_id: undefined,
+        user_id: undefined,
+        time: 1_700_000_500,
+      }),
+      event({
+        post_type: 'message_sent',
+        message_type: 'group',
+        message_id: 50005,
+        group_id: 12345,
+        time: 1_700_000_400,
+      }),
+    ]
+    for (const one of events) {
+      const mapped = mapOneBotEvent(one, config, noChain)!
+      expect(mapped.body.text.startsWith('[onebot')).toBe(false)
+      expect(mapped.rawText.startsWith('[onebot')).toBe(false)
+      expect(mapped.body.text).toBe(mapped.rawText)
+    }
   })
 
   test('an unknown post type maps onto nothing and is counted as unknown', () => {
@@ -358,9 +385,9 @@ describe('the words a ban notice carries', () => {
     }
     const banned = mapOneBotEvent(event({ ...shape, sub_type: 'ban' }), config, noChain)!
     const lifted = mapOneBotEvent(event({ ...shape, sub_type: 'lift_ban' }), config, noChain)!
-    expect(banned.rawText).toBe('[onebot notice: group_ban] operator 10001 banned user 20002 in group 12345')
+    expect(banned.rawText).toBe('notice: group_ban operator 10001 banned user 20002 in group 12345')
     expect(lifted.rawText).toBe(
-      '[onebot notice: group_ban] operator 10001 lifted the ban on user 20002 in group 12345',
+      'notice: group_ban operator 10001 lifted the ban on user 20002 in group 12345',
     )
   })
 })

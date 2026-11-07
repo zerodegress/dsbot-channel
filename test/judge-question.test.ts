@@ -17,6 +17,9 @@ const question: JudgeQuestion = {
   criteria: { true: 'it is spam', false: 'it is not' },
 }
 const event: PipelineEvent = {
+  kind: 'test',
+  instance: 'inst-a',
+  authorKind: 'person',
   eventKey: 'e1',
   scope: 'group',
   mentioned: { self: false, others: false, all: false },

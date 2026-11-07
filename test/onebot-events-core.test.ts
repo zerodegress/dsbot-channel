@@ -190,7 +190,7 @@ afterEach(() => {
 describe('an event that is not a message', () => {
   test('is recorded without a turn or an outbound call, and the next turn can read it', async () => {
     await mount({ turn: { context: { messages: 10 } } })
-    await deliver(notice({ eventKey: 'evt-recall', type: 'group_recall', text: '[onebot notice: group_recall] user 20002 recalled message 30003 in group 12345' }))
+    await deliver(notice({ eventKey: 'evt-recall', type: 'group_recall', text: 'notice: group_recall user 20002 recalled message 30003 in group 12345' }))
 
     expect(verdicts.at(-1)).toEqual({ ok: true })
     expect(prompted).toHaveLength(0)
@@ -206,7 +206,7 @@ describe('an event that is not a message', () => {
 
   test('a meta event is not recorded in the conversation at all', async () => {
     await mount({ turn: { context: { messages: 10 } } })
-    await deliver(meta({ eventKey: 'evt-heartbeat', text: '[onebot meta: heartbeat] account 10001' }))
+    await deliver(meta({ eventKey: 'evt-heartbeat', text: 'meta: heartbeat account 10001' }))
 
     expect(prompted).toHaveLength(0)
     expect(sent).toHaveLength(0)
@@ -219,7 +219,7 @@ describe('an event that is not a message', () => {
 
   test('starts a turn only when its class is named in the profile', async () => {
     await mount({ events: { turn: ['notice.group_recall'] } })
-    await deliver(notice({ eventKey: 'evt-recall', type: 'group_recall', text: '[onebot notice: group_recall] user 20002 recalled message 30003 in group 12345' }))
+    await deliver(notice({ eventKey: 'evt-recall', type: 'group_recall', text: 'notice: group_recall user 20002 recalled message 30003 in group 12345' }))
 
     await waitFor(() => prompted.length === 1)
     expect(prompted[0]).toContain('recalled message 30003')
@@ -236,10 +236,10 @@ describe('a self echo', () => {
   test('is never read into the conversation', async () => {
     await mount({ turn: { context: { messages: 10 } } })
     await deliver({
-      ...envelope({ eventKey: 'evt-sent', text: '[onebot sent: group] message 50005 in 12345' }),
+      ...envelope({ eventKey: 'evt-sent', text: 'sent: group message 50005 in 12345' }),
       kind: 'notice',
       event: { postType: 'message_sent', type: 'sent' },
-      body: { text: '[onebot sent: group] message 50005 in 12345', media: [], replyTo: null },
+      body: { text: 'sent: group message 50005 in 12345', media: [], replyTo: null },
     })
 
     expect(prompted).toHaveLength(0)
@@ -261,7 +261,7 @@ describe('the pipeline an event reaches', () => {
       },
       pipeline: { global: [{ id: 'j', type: 'judge' }] },
     })
-    await deliver(notice({ eventKey: 'evt-recall', type: 'group_recall', text: '[onebot notice: group_recall] user 20002 recalled message 30003 in group 12345' }))
+    await deliver(notice({ eventKey: 'evt-recall', type: 'group_recall', text: 'notice: group_recall user 20002 recalled message 30003 in group 12345' }))
     await drain()
     expect(calls).toBe(0)
     expect(prompted).toHaveLength(0)
@@ -277,7 +277,7 @@ describe('the pipeline an event reaches', () => {
       },
       pipeline: { global: [{ id: 'j', type: 'judge' }] },
     })
-    await deliver(notice({ eventKey: 'evt-recall', type: 'group_recall', text: '[onebot notice: group_recall] user 20002 recalled message 30003 in group 12345' }))
+    await deliver(notice({ eventKey: 'evt-recall', type: 'group_recall', text: 'notice: group_recall user 20002 recalled message 30003 in group 12345' }))
     await waitFor(() => calls === 1)
     expect(calls).toBe(1)
   })
@@ -286,7 +286,7 @@ describe('the pipeline an event reaches', () => {
 describe('the mention rule', () => {
   test('does not turn away a class the profile named', async () => {
     await mount({ events: { turn: ['notice.group_recall'] }, policy: { requireMention: true } })
-    await deliver(notice({ eventKey: 'evt-recall', type: 'group_recall', text: '[onebot notice: group_recall] user 20002 recalled message 30003 in group 12345' }))
+    await deliver(notice({ eventKey: 'evt-recall', type: 'group_recall', text: 'notice: group_recall user 20002 recalled message 30003 in group 12345' }))
     await waitFor(() => prompted.length === 1)
     expect(prompted[0]).toContain('recalled message 30003')
   })

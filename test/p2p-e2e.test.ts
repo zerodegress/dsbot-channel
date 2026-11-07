@@ -19,7 +19,7 @@ const RELAY_RESET_WINDOW_MS = 20
 const RELAY_RESET_MARGIN_MS = 30
 
 const REF = 'p2p-secret-e2e'
-const INCOMING = '[p2p from inst-a · bot-a · p2p-evt-1] hello'
+const INCOMING = '[p2p:inst-a · p2p:inst-a · bot-a (bot)] hello'
 const credentials = staticCredentials({ [REF]: 'shared-value' })
 
 /** Drops the line a session is taught once, so a test can read the message itself. */
@@ -191,11 +191,11 @@ describe('two adapters in one process', () => {
     await waitFor(() => mounted.sessions.prompted.length >= 2)
 
     expect(mounted.sessions.prompted[0]?.text.startsWith(`[p2p] ${PEER_GUIDANCE}`)).toBe(true)
-    expect(bodyOf(mounted.sessions.prompted[0]?.text ?? '').startsWith('[p2p from inst-a · bot-a · p2p-evt-1] ')).toBe(true)
+    expect(bodyOf(mounted.sessions.prompted[0]?.text ?? '').startsWith('[p2p:inst-a · p2p:inst-a · bot-a (bot)] ')).toBe(true)
     expect(bodyOf(mounted.sessions.prompted[0]?.text ?? '').endsWith(' hello')).toBe(true)
     expect(bodyOf(mounted.sessions.prompted[0]?.text ?? '')).toBe(INCOMING)
     expect(mounted.sessions.prompted[0]?.requestId).toBe('evt-1')
-    expect(bodyOf(mounted.sessions.prompted[1]?.text ?? '').startsWith('[p2p from inst-b · bot-b · p2p-reply:')).toBe(true)
+    expect(bodyOf(mounted.sessions.prompted[1]?.text ?? '').startsWith('[p2p:inst-b · p2p:inst-b · bot-b (bot)] ')).toBe(true)
     expect(bodyOf(mounted.sessions.prompted[1]?.text ?? '')).toContain(INCOMING)
 
     await waitFor(() => mounted.sessions.prompted.length === 2)

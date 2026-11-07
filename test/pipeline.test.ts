@@ -14,7 +14,7 @@ const templateNodes = (): PipelineNodeSpec[] => [
   { id: 'prepare', type: 'prepare' },
 ]
 
-const event = { eventKey: 'onebot:1:m1', scope: 'group' as const, mentioned: { self: false, others: false, all: false }, text: 'hello' }
+const event = { kind: 'test', instance: 'inst-a', authorKind: 'person' as const, eventKey: 'onebot:1:m1', scope: 'group' as const, mentioned: { self: false, others: false, all: false }, text: 'hello' }
 
 function node(id: string, type: PipelineNode['type'], outcome: unknown, calls?: string[]): PipelineNode {
   return {

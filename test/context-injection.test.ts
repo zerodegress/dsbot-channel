@@ -25,10 +25,12 @@ function message(options: {
   nickname?: string
   media?: readonly MediaType[]
   mentioned?: Mentioned
+  reply?: string
 }): InboundMessage {
   const mentioned = options.mentioned ?? { self: false, others: false, all: false }
   const text = options.text ?? ''
   const bodyText = options.bodyText ?? text
+  const replyTo = options.reply ?? null
   return {
     eventKey: options.eventKey,
     chainId: options.eventKey,
@@ -46,9 +48,9 @@ function message(options: {
         handle: null,
         owner: { kind: 'x-group', instance: 'inst-a' },
       })),
-      replyTo: null,
+      replyTo,
     },
-    transport: { messageId: options.eventKey, timestamp: 1, mentioned, isReply: false, signature: null },
+    transport: { messageId: options.eventKey, timestamp: 1, mentioned, isReply: replyTo !== null, signature: null },
     declared: { nickname: options.nickname ?? '', avatar: '' },
     adapter: {},
     receivedAt: 1,
@@ -197,7 +199,7 @@ describe('the messages a turn did not answer', () => {
 
     const blocks = blocksOf(prompted[1]!)
     expect(blocks).toContain('[context] messages this bot did not answer')
-    expect(blocks).toContain('10001 (阿明): first')
+    expect(blocks).toContain('[x-group:inst-a · group:- · 阿明 (10001, person)]: first')
     expect(blocks).not.toContain('second')
   })
 
@@ -208,7 +210,7 @@ describe('the messages a turn did not answer', () => {
     await deliver(message({ eventKey: 'm-2', text: 'what is that' }))
     await waitFor(() => prompted.length === 2)
 
-    expect(blocksOf(prompted[1]!)).toContain('20002: [image]')
+    expect(blocksOf(prompted[1]!)).toContain('[x-group:inst-a · group:- · 20002 (person)]: [image]')
   })
 
   test('a message the policy refused still shows up on the next turn', async () => {
@@ -219,7 +221,7 @@ describe('the messages a turn did not answer', () => {
     await deliver(message({ eventKey: 'm-1', text: 'hello', mentioned: { self: true, others: false, all: false } }))
     await waitFor(() => prompted.length === 1)
 
-    expect(blocksOf(prompted[0]!)).toContain('bot-a: someone else said hi')
+    expect(blocksOf(prompted[0]!)).toContain('[x-group:inst-a · group:- · bot-a (person)]: someone else said hi')
   })
 
   test('a batch leaves out every message it already carries', async () => {
@@ -230,6 +232,29 @@ describe('the messages a turn did not answer', () => {
     await waitFor(() => prompted[0]!.includes('second'))
 
     expect(prompted[0]).not.toContain('[context]')
+  })
+
+  test('a reply names the message it answers, and a plain message does not', async () => {
+    await mount({ turn: { context: { messages: 10 } } })
+    await deliver(message({ eventKey: 'm-1', text: 'hello', mentioned: { self: true, others: false, all: false } }))
+    await waitFor(() => prompted.length === 1)
+    await deliver(message({ eventKey: 'm-2', text: 'back to you', reply: 'm-1' }))
+    await waitFor(() => prompted.length === 2)
+
+    expect(prompted[0]).not.toContain('reply:')
+    expect(prompted[1]).toContain('[x-group:inst-a · group:- · u1 (person) · reply:m-1] back to you')
+  })
+
+  test('a batch carries one provenance line for each message it merged', async () => {
+    await mount({ turn: { context: { messages: 10 }, coalesceMs: 50 } })
+    await deliver(message({ eventKey: 'm-1', text: 'first' }))
+    await deliver(message({ eventKey: 'm-2', text: 'second', senderId: '10002', nickname: '阿明' }))
+    await waitFor(() => prompted.length === 1)
+    await waitFor(() => prompted[0]!.includes('second'))
+
+    const lines = prompted[0]!.split('\n')
+    expect(lines).toContain('[x-group:inst-a · group:- · u1 (person)] first')
+    expect(lines).toContain('[x-group:inst-a · group:- · 阿明 (10002, person)] second')
   })
 
   test('reads what the sender said, not the header the adapter put on it', async () => {
@@ -248,7 +273,7 @@ describe('the messages a turn did not answer', () => {
     await waitFor(() => prompted.length === 2)
 
     const blocks = blocksOf(prompted[1]!)
-    expect(blocks).toContain('10001 (阿明): first')
+    expect(blocks).toContain('[x-group:inst-a · group:- · 阿明 (10001, person)]: first')
     expect(blocks).not.toContain('[onebot from')
   })
 
@@ -261,6 +286,6 @@ describe('the messages a turn did not answer', () => {
     await deliver(message({ eventKey: 'm-1', text: 'hello' }))
     await waitFor(() => prompted.length === 1)
 
-    expect(blocksOf(prompted[0]!)).toContain('bot-a: bot a says hi')
+    expect(blocksOf(prompted[0]!)).toContain('[x-group:inst-a · group:- · bot-a (bot)]: bot a says hi')
   })
 })

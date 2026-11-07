@@ -308,8 +308,8 @@ describe('what a tool-mode turn is told', () => {
     await wait()
 
     expect(verdicts).toEqual([{ ok: true }, { ok: true }])
-    expect(prompted[0]).toMatch(/^\[x-demo\] peer guidance\n\[tool-mode\] .+\n\nhello$/)
-    expect(prompted[1]).toBe('hello')
+    expect(prompted[0]).toMatch(/^\[x-demo\] peer guidance\n\[tool-mode\] .+\n\n\[x-demo:inst-a · p2p:inst-a · bot-a \(bot\)\] hello$/)
+    expect(prompted[1]).toBe('[x-demo:inst-a · p2p:inst-a · bot-a (bot)] hello')
   })
 
   test('switching back to auto and into tool again repeats only the mode block', async () => {
@@ -322,7 +322,7 @@ describe('what a tool-mode turn is told', () => {
     })
     await wait()
 
-    expect(prompted[0]).toBe('[x-demo] peer guidance\n\nplain')
-    expect(prompted[1]).toMatch(/^\[tool-mode\] .+\n\nuse-tool$/)
+    expect(prompted[0]).toBe('[x-demo] peer guidance\n\n[x-demo:inst-a · p2p:inst-a · bot-a (bot)] plain')
+    expect(prompted[1]).toMatch(/^\[tool-mode\] .+\n\n\[x-demo:inst-a · p2p:inst-a · bot-a \(bot\)\] use-tool$/)
   })
 })

@@ -2,8 +2,24 @@ import { describe, expect, test } from 'vitest'
 import { ContextBuffer, contextLine, oneLine, renderContext } from '../src/context-buffer.js'
 import type { BufferedMessage } from '../src/context-buffer.js'
 
+function msg(overrides: Partial<BufferedMessage> & { eventKey: string }): BufferedMessage {
+  return {
+    kind: 'onebot',
+    instance: 'inst-a',
+    scope: 'group',
+    peer: '12345',
+    senderId: 'u1',
+    nickname: '',
+    authorKind: 'person',
+    replyTo: null,
+    text: '',
+    media: [],
+    ...overrides,
+  }
+}
+
 function note(eventKey: string, text: string): BufferedMessage {
-  return { eventKey, senderId: 'u1', nickname: '', text, media: [] }
+  return msg({ eventKey, text })
 }
 
 describe('a conversation buffer', () => {
@@ -92,14 +108,14 @@ describe('a conversation buffer', () => {
 describe('the block a turn reads', () => {
   test('starts with a line that says what it is, one message per line', () => {
     const block = renderContext([
-      { eventKey: 'a', senderId: '10001', nickname: '阿明', text: '你好', media: [] },
-      { eventKey: 'b', senderId: '20002', nickname: '', text: '看图', media: ['image'] },
+      msg({ eventKey: 'a', senderId: '10001', nickname: '阿明', text: '你好' }),
+      msg({ eventKey: 'b', senderId: '20002', text: '看图', media: ['image'] }),
     ])
 
     expect(block.split('\n')).toEqual([
       '[context] messages this bot did not answer',
-      '10001 (阿明): 你好',
-      '20002: 看图 [image]',
+      '[onebot:inst-a · group:12345 · 阿明 (10001, person)]: 你好',
+      '[onebot:inst-a · group:12345 · 20002 (person)]: 看图 [image]',
     ])
   })
 
@@ -108,11 +124,11 @@ describe('the block a turn reads', () => {
   })
 
   test('a message with only media carries only its placeholder', () => {
-    expect(contextLine({ eventKey: 'a', senderId: 'u1', nickname: '', text: '', media: ['file'] })).toBe(
-      'u1: [file]',
+    expect(contextLine(msg({ eventKey: 'a', media: ['file'] }))).toBe(
+      '[onebot:inst-a · group:12345 · u1 (person)]: [file]',
     )
-    expect(contextLine({ eventKey: 'a', senderId: 'u1', nickname: '', text: '', media: ['voice', 'image'] })).toBe(
-      'u1: [voice] [image]',
+    expect(contextLine(msg({ eventKey: 'a', media: ['voice', 'image'] }))).toBe(
+      '[onebot:inst-a · group:12345 · u1 (person)]: [voice] [image]',
     )
   })
 })
