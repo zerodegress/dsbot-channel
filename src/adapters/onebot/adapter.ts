@@ -306,18 +306,18 @@ function summaryOf(event: OneBotEvent, postType: string, type: string, subType: 
   const id = (value: unknown): string => idOf(value) ?? 'unknown'
   if (postType === 'message_sent') {
     const kind = typeof event.message_type === 'string' ? event.message_type : 'unknown'
-    return `[onebot sent: ${kind}] message ${id(event.message_id)} in ${groupId ?? userId ?? 'unknown'}`
+    return `sent: ${kind} message ${id(event.message_id)} in ${groupId ?? userId ?? 'unknown'}`
   }
   if (postType === 'meta_event') {
-    return `[onebot meta: ${type}] account ${id(event.self_id)}${subType === undefined ? '' : ` ${subType}`}`
+    return `meta: ${type} account ${id(event.self_id)}${subType === undefined ? '' : ` ${subType}`}`
   }
   if (postType === 'request') {
     const comment = wireText(event.comment)
-    const head = `[onebot request: ${type}] user ${id(event.user_id)}`
+    const head = `request: ${type} user ${id(event.user_id)}`
     if (type === 'group') return `${head} asked to join group ${groupId ?? 'unknown'}${comment.length === 0 ? '' : `: ${comment}`}`
     return `${head} asked to be a friend${comment.length === 0 ? '' : `: ${comment}`}`
   }
-  const head = `[onebot notice: ${type}]`
+  const head = `notice: ${type}`
   const who = id(event.user_id)
   switch (type) {
     case 'group_recall':
