@@ -776,7 +776,7 @@ export class OneBotAdapter implements ChannelAdapter {
       }
       const answer = await socket.request(action, params, timeoutMs)
       if (!answer.ok) {
-        return { ok: false, code: answer.code, retryable: answer.code !== 'rejected', reason: answer.reason }
+        return { ok: false, code: answer.code, retryable: answer.code === 'unreachable', reason: answer.reason }
       }
       const data = answer.frame.data
       const payload = data !== null && typeof data === 'object' ? (data as Record<string, unknown>) : {}
@@ -807,7 +807,7 @@ export class OneBotAdapter implements ChannelAdapter {
       return {
         ok: false,
         code: timeout ? 'timeout' : 'unreachable',
-        retryable: true,
+        retryable: !timeout,
         reason: timeout ? 'the onebot api did not answer in time' : `the onebot api is unreachable: ${String(error)}`,
       }
     }
@@ -994,7 +994,7 @@ export class OneBotAdapter implements ChannelAdapter {
       if (socket === undefined) return { ok: false, code: 'unreachable', retryable: true, reason: 'the socket is not open' }
       const answer = await socket.request(action, params, timeoutMs)
       if (!answer.ok) {
-        return { ok: false, code: answer.code, retryable: answer.code !== 'rejected', reason: answer.reason }
+        return { ok: false, code: answer.code, retryable: answer.code === 'unreachable', reason: answer.reason }
       }
       const data = answer.frame.data
       const messageId =
@@ -1028,7 +1028,7 @@ export class OneBotAdapter implements ChannelAdapter {
       return {
         ok: false,
         code: timeout ? 'timeout' : 'unreachable',
-        retryable: true,
+        retryable: !timeout,
         reason: timeout ? 'the onebot api did not answer in time' : `the onebot api is unreachable: ${String(error)}`,
       }
     }
