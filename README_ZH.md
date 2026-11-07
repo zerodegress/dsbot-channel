@@ -11,7 +11,7 @@ ds-bot 的消息网关：多个外部平台的事件进到同一个 Bot，回答
 ## 环境要求
 
 - Node.js `^20.19.0` 或 `>=22.12.0`，以及 pnpm
-- 宿主的服务：凭据（适配器密钥）、会话控制（跑回合）、tools（tool 模式）。宿主提供 session persistence 时，每条回复投递成功后经它 flush 会话日志。
+- 宿主的服务：凭据（适配器密钥）、会话控制（跑回合）、tools（tool 模式）。宿主提供 session persistence 时使用它。
 
 已在 DS-Bot 0.2.x 上测试；不保证与后续版本兼容。
 
@@ -58,7 +58,7 @@ config:
 
 `capabilities.outbound` 为 `false` 的 adapter 永不回写：core 不调它的 `send` 与 `refuse`，`send_text` 工具对它返回 `unsupported`，它的会话也没有可继承的地址。它的回合照常运行，所以允许它开回合的 profile 必须让回复路径始终选 `tool`，否则挂载失败。
 
-`channel` 是 adapter 唯一的名字。`reply`、`turn`、`policy`、`delivery` 也可以写在顶层；adapter 没写的键一律继承，写了的键整值替换，数组按原样生效、不逐项合并。`pipeline` 自成一层：顶层写 `global` 节点、`maxTurnMs`、`judgeTimeoutMs` 与 `judgePoints`，adapter 上写 `inherit`、`remove`、`insert`、`override`。`events` 只在 adapter 上读；`impressions` 与 `identity` 只能写在顶层。插件状态在 `config[].layers` 里标出每个键来自哪一层。`secret` 与 `accessToken` 是宿主任凭服务里的引用名，不是密钥。路径按 POSIX 解释，不支持 Windows。
+`channel` 是 adapter 唯一的名字。adapter 没写的键一律继承，写了的键整值替换，数组按原样生效、不逐项合并；每个块能写在哪一层，见「各块写在哪一层」。插件状态在 `config[].layers` 里标出每个键来自哪一层。`secret` 与 `accessToken` 是宿主任凭服务里的引用名，不是密钥。路径按 POSIX 解释，不支持 Windows。
 
 ## 对端
 
@@ -222,15 +222,13 @@ config:
         context: This bot answers questions about the project only.
 ```
 
-`judge` 节点需要宿主服务 `dsbot-channel/judge`，它以 `{ score, reason? }` 回应 `judge(event, context)`。声明了节点但没有该服务，挂载失败；判定超时或抛错分别以 `judge_timeout`、`judge_failed` 拒绝该消息，分数不是 0–1 的有限数同样判失败。`allowAtLeast` 与 `belowThreshold` 也可以由 adapter 的 `insert` 或 `override` 写入，或由 session 的 `override` 写入；judge 节点读哪些字段、能写在哪一层，见「管道节点」。`judgeTimeoutMs` 不得超过 `maxTurnMs`。
+`judge` 节点需要宿主服务 `dsbot-channel/judge`，它以 `{ score, reason? }` 回应 `judge(event, context)`。声明了节点但没有该服务，挂载失败；判定超时或抛错分别以 `judge_timeout`、`judge_failed` 拒绝该消息，分数不是 0–1 的有限数同样判失败。judge 是管道里的一个节点，不是关卡：不带 `allowAtLeast` 时它只加分，链条走到末尾没有放行仍然拒绝；带了就按阈值判定，达到放行，低于阈值默认拒绝，写 `belowThreshold: pass` 时照常加分并继续往下走，记作 `judge_below_threshold_pass`。每次 judge 调用都照常扣 `judgePoints`，作决议还是只打分都一样，`belowThreshold` 不改变这一点。judge 节点读哪些字段见「管道节点」；`judgeTimeoutMs` 不得超过 `maxTurnMs`。
 
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
 | `pipeline.maxTurnMs` | `120000` | 一个回合的预算 |
 | `pipeline.judgeTimeoutMs` | `8000` | 一次判定，含重试 |
 | `pipeline.judgePoints` | `1` | 一次判定扣的点数 |
-| `allowAtLeast`（judge 节点） | off | 达到该分数就放行 |
-| `belowThreshold`（judge 节点） | `deny` | 低于 `allowAtLeast` 的分数怎么处理：`deny` 拒绝、`pass` 继续 |
 
 两个入口提供该服务，二选一，并且必须**排在网关之前**。
 
@@ -294,7 +292,7 @@ export function apply(ctx) {
 
 空词、非法正则、空对端名都会让挂载失败。`policy.deny` 与 `policy.allow` 要靠节点才生效：没声明 `pipeline` 的 profile 会自动补上节点，声明了就得自己加，否则规则静默失效。
 
-judge 是**管道里的一个节点**，不是关卡：先挂 provider，再声明节点。不带 `allowAtLeast` 时它只加分，链条走到末尾没有放行仍然拒绝；带了就按阈值判定，达到放行；低于阈值默认拒绝，写 `belowThreshold: pass` 时照常加分并继续往下走，记作 `judge_below_threshold_pass`。每次 judge 调用都照常扣 `judgePoints`，作决议还是只打分都一样，`belowThreshold` 不改变这一点。
+judge 是管道里的一个节点；阈值、计分与扣点见「判定」。
 
 三种常见起点：
 
@@ -387,7 +385,7 @@ config:
 
 `budget` 节点读取最忙窗口的花费：比例取 global、bot 与 session 三者用量的最大值除以 `policy.budget.capacity`。`hardLimit` 拒绝；配了 `mayRestrict` 时，比例达到 `policy.budget.restrictAt` 就返回 restrict，跳过 `restrictSkip` 指定的节点并让链条继续。restrict 不是放行：走到链尾仍然拒绝，网关记为 `pipeline-restrict`。`restrictSkip` 没配 `mayRestrict`、`mayRestrict` 没配 `restrictAt`、或 `mayRestrict` 的 `restrictSkip` 为空，都是不会生效的字段，挂载失败。
 
-adapter 用四个键调整它继承到的链条：`inherit` 指定从哪一层开始（adapter 层只能是 `global`），`remove` 按 id 删节点，`insert` 把节点插到某个 id 之前或之后，`override` 按 id 替换节点字段。`insert` 的 `after` 与 `before` 只能写一个、不能复用已有的 id；`override` 只写该节点类型拥有的字段；`remove` 或 `override` 指向不存在的 id 会让挂载失败。`question`、`context`、`probability`、`outcome`、`test`、`when`、`restrictSkip` 与 `mayRestrict` 可以写在 `pipeline.global`，也可以写在 adapter 的 `insert` 或 `override` 里。session 的 `insert` 只接受 `id`、`type`、`after`、`before`，带不了这几个字段；session 的 `override` 可以写。
+adapter 用四个键调整它继承到的链条：`inherit` 指定从哪一层开始（adapter 层只能是 `global`），`remove` 按 id 删节点，`insert` 把节点插到某个 id 之前或之后，`override` 按 id 替换节点字段。`insert` 的 `after` 与 `before` 只能写一个、不能复用已有的 id；`override` 只写该节点类型拥有的字段；`remove` 或 `override` 指向不存在的 id 会让挂载失败。`allowAtLeast`、`belowThreshold`、`question`、`context`、`probability`、`outcome`、`test`、`when`、`restrictSkip` 与 `mayRestrict` 可以写在 `pipeline.global`，也可以写在 adapter 的 `insert` 或 `override` 里。session 的 `insert` 只接受 `id`、`type`、`after`、`before`，带不了这几个字段；session 的 `override` 可以写。
 
 ```yaml
 config:

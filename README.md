@@ -11,7 +11,7 @@ Default column: a value is that default, `required` means the key must be set, a
 ## Requirements
 
 - Node.js `^20.19.0` or `>=22.12.0`, and pnpm
-- The host services: credentials (adapter secrets), session controller (turns), tools (tool mode). Session persistence is used when the host provides it: the log is flushed after each delivered reply.
+- The host services: credentials (adapter secrets), session controller (turns), tools (tool mode). Session persistence is used when the host provides it.
 
 Tested against DS-Bot 0.2.x; later releases are not guaranteed.
 
@@ -58,7 +58,7 @@ An adapter anchors its turns to exactly one of `botName` and `session`: writing 
 
 An adapter whose `capabilities.outbound` is `false` is never written back: core does not call its `send` or `refuse`, the `send_text` tool answers `unsupported` for it, and a session of it has no address to inherit. Its turns still run, so a profile that lets such an adapter start turns needs a reply block that always chooses `tool`, or the mount fails.
 
-`channel` is the adapter's only name. `reply`, `turn`, `policy` and `delivery` may also be written at the top level; an adapter inherits every key it does not write and replaces the whole value of each key it does write, so an array is taken as written and not merged item by item. `pipeline` is a layer of its own: `global` nodes, `maxTurnMs`, `judgeTimeoutMs` and `judgePoints` at the top level, and `inherit`, `remove`, `insert` and `override` on an adapter. `events` is read on the adapter only; `impressions` and `identity` only at the top level. The plugin status names the level behind each key under `config[].layers`. `secret` and `accessToken` are reference names in the host credentials service, not secrets. Paths are POSIX; Windows is not supported.
+`channel` is the adapter's only name. An adapter inherits every key it does not write and replaces the whole value of each key it does write, so an array is taken as written and not merged item by item; where each block may be written is listed under `Layers`. The plugin status names the level behind each key under `config[].layers`. `secret` and `accessToken` are reference names in the host credentials service, not secrets. Paths are POSIX; Windows is not supported.
 
 ## Peers
 
@@ -222,15 +222,13 @@ config:
         context: This bot answers questions about the project only.
 ```
 
-A `judge` node needs the host service `dsbot-channel/judge`, which answers `judge(event, context)` with `{ score, reason? }`. A profile that declares the node without the service fails the mount; a judge that times out or throws refuses the message with `judge_timeout` or `judge_failed`, and a score that is not a finite number from 0 to 1 fails it the same way. `allowAtLeast` and `belowThreshold` may also be set by an adapter's `insert` or `override`, or by a session's `override`; the fields a judge node reads, and where they may be written, are listed under `Pipeline nodes`. `judgeTimeoutMs` must not exceed `maxTurnMs`.
+A `judge` node needs the host service `dsbot-channel/judge`, which answers `judge(event, context)` with `{ score, reason? }`. A profile that declares the node without the service fails the mount; a judge that times out or throws refuses the message with `judge_timeout` or `judge_failed`, and a score that is not a finite number from 0 to 1 fails it the same way. A judge enters as one node of the pipeline, not as a gate: without `allowAtLeast` it only adds its score, and a chain that ends without an allow still refuses; with it, a score at or above the threshold allows the message, and one below refuses it, or with `belowThreshold: pass` adds its score and passes the chain on, recorded as `judge_below_threshold_pass`. A judge call costs its `judgePoints` whether it decides or only scores, and `belowThreshold` does not change that. The fields a judge node reads are listed under `Pipeline nodes`; `judgeTimeoutMs` must not exceed `maxTurnMs`.
 
 | Field | Default | Meaning |
 | --- | --- | --- |
 | `pipeline.maxTurnMs` | `120000` | one turn's budget |
 | `pipeline.judgeTimeoutMs` | `8000` | one judge call, retries included |
 | `pipeline.judgePoints` | `1` | points a verdict costs |
-| `allowAtLeast` (judge node) | off | score that allows the message |
-| `belowThreshold` (judge node) | `deny` | what a score below `allowAtLeast` does: `deny` refuses, `pass` moves on |
 
 Two entries fill that service; mount one of them **before** the gateway.
 
@@ -294,7 +292,7 @@ An inbound message goes through three steps: the adapter drops a duplicate, the 
 
 An empty word, an invalid pattern or an empty peer name fails the mount. `policy.deny` and `policy.allow` only take effect through a node: a profile that declares no `pipeline` gets the node added for it, and a profile that declares one has to add the node itself, or the rule silently does nothing.
 
-A judge enters as one node of the pipeline, not as a gate: mount a provider first, then declare the node. Without `allowAtLeast` the node only adds its score, and a chain that ends without an allow still refuses; with it, a score at or above the threshold allows the message, and one below refuses it, or with `belowThreshold: pass` adds its score and passes the chain on, recorded as `judge_below_threshold_pass`. A judge call costs its `judgePoints` whether it decides or only scores, and `belowThreshold` does not change that.
+A judge is a node of the pipeline; its threshold, scoring and points are described under `Judge`.
 
 Three starting points:
 
@@ -387,7 +385,7 @@ A `score` node adds what the host service `dsbot-channel/score` returns. A profi
 
 A `budget` node reads the spend of the busiest window: the ratio is the largest of the global, bot and session usage divided by `policy.budget.capacity`. `hardLimit` refuses; with `mayRestrict`, a ratio at or above `policy.budget.restrictAt` returns a restrict, which skips what `restrictSkip` names and lets the chain continue. A restrict is not an allow: a chain that ends after one still refuses, and the gate records `pipeline-restrict`. `restrictSkip` without `mayRestrict`, `mayRestrict` without `restrictAt`, or `mayRestrict` with an empty `restrictSkip` declares a field that would do nothing and fails the mount.
 
-An adapter changes the chain it starts from with four keys: `inherit` names the layer it starts from, which for an adapter is `global`; `remove` drops nodes by id, `insert` adds a node after or before a named node, and `override` replaces fields of a node by id. `insert` sets exactly one of `after` or `before` and cannot reuse an existing id; `override` writes only fields the node's type reads; `remove` or `override` naming an id that is not there fails the mount. `question`, `context`, `probability`, `outcome`, `test`, `when`, `restrictSkip` and `mayRestrict` may be written in `pipeline.global` and in an adapter's `insert` or `override`. A session's `insert` takes only `id`, `type`, `after` and `before`, so it carries none of them; a session's `override` may set them.
+An adapter changes the chain it starts from with four keys: `inherit` names the layer it starts from, which for an adapter is `global`; `remove` drops nodes by id, `insert` adds a node after or before a named node, and `override` replaces fields of a node by id. `insert` sets exactly one of `after` or `before` and cannot reuse an existing id; `override` writes only fields the node's type reads; `remove` or `override` naming an id that is not there fails the mount. `allowAtLeast`, `belowThreshold`, `question`, `context`, `probability`, `outcome`, `test`, `when`, `restrictSkip` and `mayRestrict` may be written in `pipeline.global` and in an adapter's `insert` or `override`. A session's `insert` takes only `id`, `type`, `after` and `before`, so it carries none of them; a session's `override` may set them.
 
 ```yaml
 config:

@@ -150,6 +150,8 @@ Mount one of two entries. Both provide `dsbot-channel/judge`, so a profile mount
 
 A provider holds the connection; what to ask is written on the judge node, in the fields listed under `Pipeline nodes`.
 
+A judge enters as one node of the pipeline, not as a gate: without `allowAtLeast` it only adds its score, and a chain that ends without an allow still refuses; with it, a score at or above the threshold allows the message, and one below refuses it, or with `belowThreshold: pass` adds its score and passes the chain on, recorded as `judge_below_threshold_pass`. A judge call costs its `judgePoints` whether it decides or only scores, and `belowThreshold` does not change that.
+
 `system-one` asks the question its node names and reads a probability.
 
 ```yaml
@@ -204,7 +206,7 @@ The value is added to the running score; it may be negative and it decides nothi
 
 ## How a message is decided
 
-An inbound message is deduplicated by the adapter, then the policy keys in the table above decide whether it may become a turn, then the pipeline decides whether the turn is allowed. A refusal is recorded as `outcome: rejected` with the gate's code, with the detail in the log. `policy.deny` and `policy.allow` need a `deny` or `allow` node: a profile that declares no `pipeline` gets it added, one that declares a pipeline must add it. A judge is a pipeline node: mount a provider, then declare the node; `allowAtLeast` makes it decide, without it the node only scores and the chain still refuses at its end. `belowThreshold: pass` lets a score below the threshold add its score and pass the chain on, recorded as `judge_below_threshold_pass`; a judge call costs its `judgePoints` whether it decides or only scores.
+An inbound message is deduplicated by the adapter, then the policy keys in the table above decide whether it may become a turn, then the pipeline decides whether the turn is allowed. A refusal is recorded as `outcome: rejected` with the gate's code, with the detail in the log. `policy.deny` and `policy.allow` need a `deny` or `allow` node: a profile that declares no `pipeline` gets it added, one that declares a pipeline must add it. A judge is a node of the pipeline; its threshold, scoring and points are under `Judge provider`.
 
 ## Pipeline nodes
 
