@@ -257,7 +257,7 @@ config:
 | `model` | required | 模型 id |
 | `maxChars` | `2000`（`system-one`）、`6000`（`llm`） | 正文截断上限；同时也是单个节点 `context` 的码点上限 |
 
-两个入口都发送渠道（`<kind>:<instance>`）、对端、作用域、作者 id 与类型、是否被点名以及节点的 `context`——不带历史、不带工具——并在 `pipeline.judgeTimeoutMs` 内对 `429` / `529` 重试一次。`llm` 只接受裸 JSON。同一个 profile 挂第二个 provider 会在加载期失败。其余键会在挂载期失败并在错误里点名；别的包提供的 judge 服务不报 `needsQuestion` / `maxChars` 时按 `false` / `2000` 处理。
+两个入口都发送渠道（`<kind>:<instance>`）、对端、作用域、作者 id 与类型、是否被点名、正文以及节点的 `context`——不带历史、不带工具——并在 `pipeline.judgeTimeoutMs` 内对 `429` / `529` 重试一次。`llm` 只接受裸 JSON。同一个 profile 挂第二个 provider 会在加载期失败。其余键会在挂载期失败并在错误里点名；别的包提供的 judge 服务不报 `needsQuestion` / `maxChars` 时按 `false` / `2000` 处理。
 
 ## 评分
 
@@ -357,7 +357,7 @@ config:
 | `restrictSkip` | off | 仅 `budget`：restrict 跳过什么，与 `mayRestrict` 同用时必填。`scoring` 跳过 `score` 与 `judge`；`judge` 只跳 `judge`。 |
 | `mayRestrict` | off | 仅 `budget`：比例达到 `policy.budget.restrictAt` 时转入 restrict。 |
 
-`question` 里上述字段之外的键会让挂载失败，错误带节点 id 与字段名。单个 `context` 的码点总数不得超过 provider 的 `maxChars`，映射的名字也计入；名字或值为空、类型不对或超长都会挂载失败。`context` 是配置方知道的材料，不是发生过的事：正文、作用域、作者与是否被点名本来就随事件发送，历史、会话与工具一律不读。`llm` 把它渲染在消息事实之后；`system-one` 放进 `state.context`。
+`question` 里上述字段之外的键会让挂载失败，错误带节点 id 与字段名。单个 `context` 的码点总数不得超过 provider 的 `maxChars`，映射的名字也计入；名字或值为空、类型不对或超长都会挂载失败。`context` 是配置方知道的材料，不是发生过的事：渠道、对端、作用域、作者 id 与类型、是否被点名与正文本来就随事件发送，历史、会话与工具一律不读。`llm` 把它渲染在消息事实之后；`system-one` 放进 `state.context`。
 
 `when` 节点用一个 Matcher 判定：命中返回它的 `outcome`，未命中直接通过。同一个 Matcher 也可以给 `chance` 做前置条件；条件不成立时直接通过，不掷骰、不记 `counters.chance`、不写 `chance_miss`。
 
