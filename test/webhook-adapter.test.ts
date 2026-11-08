@@ -6,6 +6,7 @@ import type { AddressInfo } from 'node:net'
 import { WebhookAdapter } from '../src/adapters/webhook/adapter.js'
 import type { WebhookConfig } from '../src/adapters/webhook/adapter.js'
 import type { AdapterPorts, InboundMessage, InboundVerdict, SendInput } from '../src/contract.js'
+import { waitFor } from './wait.js'
 
 const SECRET = 'hook-value'
 const servers: Server[] = []
@@ -114,6 +115,7 @@ describe('a slow api does not hang the queue', () => {
     }
     const result = await adapter.send(input)
     expect(result).toMatchObject({ ok: false, code: 'busy' })
+    await waitFor(() => received === 1, 'the request to reach the server')
     expect(received).toBe(1)
   })
 })
