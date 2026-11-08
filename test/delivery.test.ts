@@ -8,6 +8,7 @@ import type { AdapterPorts, ChannelAdapter, InboundMessage, InboundVerdict, Send
 import { compileDelivery, DEFAULT_DELIVERY } from '../src/delivery.js'
 import { ConfigError } from '../src/config.js'
 import { staticCredentials } from '../src/adapters/p2p/p2p-secrets.js'
+import { waitFor } from './wait.js'
 
 const REF = 'p2p-secret-delivery'
 const credentials = staticCredentials({ [REF]: 'shared-value' })
@@ -215,7 +216,11 @@ async function mount(delivery: unknown, adapterDelivery?: unknown): Promise<Cont
   return ctx
 }
 
-const wait = (ms = 20): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+type TurnReader = { snapshot(): { recent: { outcome: string }[]; sendFailures: Record<string, number> } }
+
+function turnsOf(ctx: Context): TurnReader {
+  return ctx.get('dsbot-channel.turns') as TurnReader
+}
 
 describe('a reply that is sent in parts', () => {
   test('splits on blank lines, merges the tail and only the first part answers the message', async () => {
@@ -225,7 +230,7 @@ describe('a reply that is sent in parts', () => {
     failOnSend = 0
     reply = 'one\n\ntwo\n\nthree'
     await mount({ split: { byBlankLine: true, maxParts: 2 }, pacing: { charsPerSecond: 100, minMs: 0, maxMs: 0 } })
-    await wait(40)
+    await waitFor(() => sentInputs.length === 2, 'both parts to be sent')
 
     expect(sentInputs.map((input) => input.body)).toEqual(['one', 'two\n\nthree'])
     expect(sentInputs[0]?.inReplyTo).toBe('e-part-1')
@@ -248,12 +253,14 @@ describe('a reply that is sent in parts', () => {
         warnings.push(record.args.map((arg) => String(arg)).join(' '))
       },
     })
-    await wait(40)
+    await waitFor(
+      () => sentInputs.length === 2 && turnsOf(ctx).snapshot().sendFailures.rejected === 1,
+      'the failed part to be counted',
+    )
 
     expect(sentInputs).toHaveLength(2)
     expect(warnings.some((line) => line.includes('rejected') && line.includes('after 1 part(s)'))).toBe(true)
-    const turns = ctx.get('dsbot-channel.turns') as { snapshot(): { sendFailures: Record<string, number> } }
-    expect(turns.snapshot().sendFailures).toMatchObject({ rejected: 1 })
+    expect(turnsOf(ctx).snapshot().sendFailures).toMatchObject({ rejected: 1 })
   })
 
   test('hard cut pieces merged past maxParts gain no blank line', () => {
@@ -287,7 +294,7 @@ describe('a reply that is sent in parts', () => {
       { split: { byBlankLine: true, maxParts: 2 }, pacing: { charsPerSecond: 100, minMs: 0, maxMs: 0 } },
       {},
     )
-    await wait(40)
+    await waitFor(() => sentInputs.length === 2, 'both parts to be sent')
 
     expect(sentInputs.map((input) => input.body)).toEqual(['one', 'two'])
   })
@@ -299,8 +306,8 @@ describe('a reply that is sent in parts', () => {
     sentInputs.length = 0
     failOnSend = 0
     reply = '   \n\n  \t\n'
-    await mount({ split: { byBlankLine: true, maxParts: 2 } })
-    await wait(40)
+    const ctx = await mount({ split: { byBlankLine: true, maxParts: 2 } })
+    await waitFor(() => turnsOf(ctx).snapshot().recent.some((one) => one.outcome === 'empty'), 'the empty turn')
 
     expect(sentInputs).toHaveLength(0)
   })
@@ -311,8 +318,8 @@ describe('a reply that is sent in parts', () => {
     sentInputs.length = 0
     failOnSend = 0
     reply = '\n\n\t\n'
-    await mount(undefined)
-    await wait(40)
+    const ctx = await mount(undefined)
+    await waitFor(() => turnsOf(ctx).snapshot().recent.some((one) => one.outcome === 'empty'), 'the empty turn')
 
     expect(sentInputs).toHaveLength(0)
   })
@@ -324,7 +331,7 @@ describe('a reply that is sent in parts', () => {
     failOnSend = 0
     reply = 'one\n\ntwo'
     await mount(undefined)
-    await wait(40)
+    await waitFor(() => sentInputs.length === 1, 'the answer to be sent')
 
     expect(sentInputs).toHaveLength(1)
     expect(sentInputs[0]?.body).toBe('one\n\ntwo')
