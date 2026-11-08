@@ -107,6 +107,53 @@ const OBJECT: Record<string, string> = {
   release: 'release',
 }
 
+/** Longest field a CI line keeps; a summary states the facts, not the whole payload. */
+const CI_FIELD_MAX = 200
+
+function clipped(value: string | undefined): string | undefined {
+  if (value === undefined) return undefined
+  const flat = value.replace(/\s+/g, ' ').trim()
+  if (flat === '') return undefined
+  return flat.length <= CI_FIELD_MAX ? flat : flat.slice(0, CI_FIELD_MAX)
+}
+
+/** A link a turn may show: http(s) only, and never with credentials in it. */
+function publicUrl(value: unknown): string | undefined {
+  const raw = text(value)
+  if (raw === undefined) return undefined
+  let url: URL
+  try {
+    url = new URL(raw)
+  } catch {
+    return undefined
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return undefined
+  url.username = ''
+  url.password = ''
+  return clipped(url.toString())
+}
+
+/** A workflow run names the fields a failure has to show, so a reader need not fetch the run. */
+export function workflowRunSummary(actor: string, entity: Entity, payload: Payload): string {
+  const run = record(payload.workflow_run) ?? {}
+  const name = clipped(text(run.name) ?? text(run.display_title))
+  const status = text(run.status) ?? 'unknown'
+  const conclusion = text(run.conclusion)
+  const state = conclusion === undefined ? status : `${status}/${conclusion}`
+  const branch = clipped(text(run.head_branch))
+  const number = Array.isArray(run.pull_requests)
+    ? run.pull_requests.map((one) => whole(record(one)?.number)).find((one) => one !== undefined)
+    : undefined
+  const url = publicUrl(run.html_url)
+  const parts = [`${actor} workflow_run ${entity.full}`]
+  if (name !== undefined) parts.push(`"${name}"`)
+  parts.push(state)
+  if (branch !== undefined) parts.push(`on ${branch}`)
+  if (number !== undefined) parts.push(`pr #${number}`)
+  if (url !== undefined) parts.push(url)
+  return parts.join(' ')
+}
+
 /** One line, no clock, so a redelivery of the same event reads the same. */
 export function summaryOf(input: {
   actor: string
@@ -286,7 +333,10 @@ function messageOf(input: MappingInput, entity: Entity, action: string): Inbound
 function actionOf(input: MappingInput, entity: Entity, action: string): InboundMessage {
   const payload = input.payload
   const login = sender(payload, action)
-  const summary = summaryOf({ actor: login, event: input.event, action, entity, title: titleOf(payload) })
+  const summary =
+    input.event === 'workflow_run'
+      ? workflowRunSummary(login, entity, payload)
+      : summaryOf({ actor: login, event: input.event, action, entity, title: titleOf(payload) })
   const scoped = scopeOf(entity)
   return {
     eventKey: eventKeyOf({ event: input.event, payload, delivery: input.delivery, entity, action }),

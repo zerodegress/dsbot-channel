@@ -158,6 +158,88 @@ describe('a webhook action becomes a one line event', () => {
     expect(one.message.eventKey).toContain('ci/build')
   })
 
+  const run = (overrides: Record<string, unknown> = {}) => ({
+    id: 123,
+    run_attempt: 1,
+    name: 'ci',
+    status: 'completed',
+    conclusion: 'success',
+    head_branch: 'main',
+    html_url: 'https://example.test/acme/api/actions/runs/123',
+    pull_requests: [],
+    ...overrides,
+  })
+
+  const workflowRun = (overrides: Record<string, unknown> = {}) =>
+    map('workflow_run', {
+      action: 'completed',
+      repository: repo,
+      workflow_run: run(overrides),
+      sender: { login: 'seal', type: 'User' },
+    })
+
+  test('a completed workflow run names the workflow, the state, the branch and the link', () => {
+    const mapped = workflowRun()
+    if (!('message' in mapped)) throw new Error('expected a message')
+    const message = mapped.message
+    expect(message.kind).toBe('action')
+    expect(message.event).toMatchObject({ postType: 'workflow_run', type: 'ci' })
+    expect(message.body.text).toBe(
+      'seal workflow_run acme/api "ci" completed/success on main https://example.test/acme/api/actions/runs/123',
+    )
+    expect(message.rawText).toBe(message.body.text)
+    expect(message.eventKey).toContain('run:acme/api:123:1:success')
+    const again = workflowRun()
+    if (!('message' in again)) throw new Error('expected a message')
+    expect(again.message.eventKey).toBe(message.eventKey)
+  })
+
+  test('a failed run says so, and names the branch that failed', () => {
+    const mapped = workflowRun({ conclusion: 'failure', head_branch: 'fix/host-b' })
+    if (!('message' in mapped)) throw new Error('expected a message')
+    expect(mapped.message.body.text).toBe(
+      'seal workflow_run acme/api "ci" completed/failure on fix/host-b https://example.test/acme/api/actions/runs/123',
+    )
+  })
+
+  test('a run of a pull request names the number it belongs to', () => {
+    const mapped = workflowRun({ pull_requests: [{ number: 12 }] })
+    if (!('message' in mapped)) throw new Error('expected a message')
+    expect(mapped.message.body.text).toContain('pr #12')
+    expect(mapped.message.body.text).toContain('completed/success on main')
+  })
+
+  test('a link that carries credentials loses them before the turn reads it', () => {
+    const mapped = workflowRun({ html_url: 'https://user:pass@example.test/acme/api/actions/runs/123' })
+    if (!('message' in mapped)) throw new Error('expected a message')
+    const line = mapped.message.body.text
+    expect(line).toContain('https://example.test/acme/api/actions/runs/123')
+    expect(line).not.toContain('user:')
+    expect(line).not.toContain('pass')
+  })
+
+  test('a link that is not http or https is left out of the turn', () => {
+    const script = workflowRun({ html_url: 'javascript:alert(1)' })
+    const file = workflowRun({ html_url: 'file:///etc/passwd' })
+    if (!('message' in script) || !('message' in file)) throw new Error('expected messages')
+    expect(script.message.body.text).not.toContain('javascript:')
+    expect(file.message.body.text).not.toContain('file:')
+    expect(script.message.body.text).toBe('seal workflow_run acme/api "ci" completed/success on main')
+  })
+
+  test('a link that cannot be parsed is left out too', () => {
+    const mapped = workflowRun({ html_url: 'not a url' })
+    if (!('message' in mapped)) throw new Error('expected a message')
+    expect(mapped.message.body.text).toBe('seal workflow_run acme/api "ci" completed/success on main')
+  })
+
+  test('a run still going names its status and no conclusion', () => {
+    const mapped = workflowRun({ status: 'in_progress', conclusion: null })
+    if (!('message' in mapped)) throw new Error('expected a message')
+    expect(mapped.message.body.text).toContain('in_progress')
+    expect(mapped.message.body.text).not.toContain('in_progress/')
+  })
+
   test('forgejo names its pull request conversation comment', () => {
     const mapped = mapWebhook({
       dialect: 'forgejo',
