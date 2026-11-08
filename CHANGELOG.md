@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A turn reads the media a message carries: each item prints inline as `[<type> name=… url=… handle=…]`, at most 16 print and the rest collapse into `[+N more]`; a handle prints only when this instance owns it and can send it back. The `[context]` block repeats the same lines for earlier messages.
+- `send_voice` sends one voice message from an http(s) url or a handle this instance received, exactly one of the two; a handle goes back only from the turn and to the channel that received it, and OneBot sends it as a record segment.
+- The Matcher takes `event` and `action`: the transport class, under the same name `events.turn` takes (e.g. `action.ci`), and its sub-action (e.g. `completed`), each a string or a list; an event that names no sub-action never matches `action`.
+- A `workflow_run` call names the workflow, its state, the branch, the pull request and a link to the run; credentials in the link are removed.
+
+### Changed
+
+- `send_file` takes exactly one of an http(s) url or a handle this instance received; a handle goes back only from the turn and to the channel that received it, and a url still needs `transport.fileFromUrl`.
+- Every message a turn reads starts with a bracketed line naming its channel, scope, peer, author and the message it answers; `body.text` is the raw text for every adapter, and the p2p excerpt stays in adapter meta.
+
+### Fixed
+
+- After a channel turn settles, `no_reply`, `decline` and the `impression_*` tools refuse with a turn-scope error instead of acting on the turn that just ended.
+
 ## [0.5.1] - 2026-11-07
 
 ### Fixed
