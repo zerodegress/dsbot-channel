@@ -1,9 +1,12 @@
 import type { PipelineEvent } from './pipeline.js'
 import type { Scope } from './event-types.js'
 
-export const MATCH_KEYS = ['scope', 'peer', 'mentioned', 'replyToMe', 'ownRecent'] as const
+export const MATCH_KEYS = ['scope', 'peer', 'mentioned', 'replyToMe', 'ownRecent', 'event', 'action'] as const
 
 export type PeerTest = string | { in: readonly string[] } | { notIn: readonly string[] }
+
+/** A transport class or sub-action: one name, or a list that matches any of them. */
+export type ClassTest = string | readonly string[]
 
 /** One condition a `when` node or a guarded `chance` node reads; every key present must hold. */
 export interface MatchSpec {
@@ -12,6 +15,10 @@ export interface MatchSpec {
   mentioned?: boolean
   replyToMe?: boolean
   ownRecent?: boolean
+  /** The transport class, e.g. `action.ci`. */
+  event?: ClassTest
+  /** The transport sub-action, e.g. `completed`. */
+  action?: ClassTest
 }
 
 const SCOPES: readonly Scope[] = ['c2c', 'group', 'p2p']
@@ -58,6 +65,22 @@ export function matchProblems(raw: unknown): string[] {
   for (const key of ['mentioned', 'replyToMe', 'ownRecent'] as const) {
     if (spec[key] !== undefined && typeof spec[key] !== 'boolean') problems.push(`${key} must be true or false`)
   }
+  for (const key of ['event', 'action'] as const) {
+    const value = spec[key]
+    if (value === undefined) continue
+    if (typeof value === 'string') {
+      if (value.length === 0) problems.push(`${key} must not be empty`)
+      continue
+    }
+    if (!Array.isArray(value)) {
+      problems.push(`${key} must be a string or a list of strings`)
+      continue
+    }
+    if (value.length === 0) problems.push(`${key} must not be empty`)
+    for (const one of value) {
+      if (typeof one !== 'string' || one.length === 0) problems.push(`${key} names a non-string`)
+    }
+  }
   return problems
 }
 
@@ -65,6 +88,11 @@ function peerMatches(test: PeerTest, peer: string | undefined): boolean {
   if (typeof test === 'string') return peer === test
   if ('in' in test) return peer !== undefined && test.in.includes(peer)
   return peer === undefined || !test.notIn.includes(peer)
+}
+
+function classMatches(test: ClassTest, value: string | undefined): boolean {
+  if (value === undefined) return false
+  return typeof test === 'string' ? value === test : test.includes(value)
 }
 
 /** One predicate over the event a node sees, built once at mount. */
@@ -78,6 +106,8 @@ export function compileMatch(raw: MatchSpec): (event: PipelineEvent) => boolean 
     }
     if (raw.replyToMe !== undefined && (event.replyToMe === true) !== raw.replyToMe) return false
     if (raw.ownRecent !== undefined && (event.ownRecent === true) !== raw.ownRecent) return false
+    if (raw.event !== undefined && !classMatches(raw.event, event.event)) return false
+    if (raw.action !== undefined && !classMatches(raw.action, event.action)) return false
     return true
   }
 }
