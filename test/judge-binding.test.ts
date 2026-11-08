@@ -12,6 +12,7 @@ import type {
   SendResult,
 } from '../src/contract.js'
 import { staticCredentials } from '../src/adapters/p2p/p2p-secrets.js'
+import { waitFor } from './wait.js'
 
 const REF = '{{SECRET_judge}}'
 const credentials = staticCredentials({ [REF]: 'shared-value' })
@@ -164,8 +165,6 @@ async function mount(options: MountOptions = {}): Promise<Context> {
   return ctx
 }
 
-const wait = (ms = 20): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
-
 function usageOf(ctx: Context): number {
   const service = ctx.get('dsbot-channel.usage') as {
     snapshot(): { bots: { bot: string; sessions: { usage: { global: number } }[] }[] }
@@ -299,7 +298,7 @@ describe('a judge node binds the decision service', () => {
     verdicts = []
     const warnings: string[] = []
     const ctx = await mount({ judge: () => Promise.reject(new Error('boom')), warnings })
-    await wait()
+    await waitFor(() => verdicts.length === 1, 'the judge verdict')
 
     expect(verdicts[0]).toMatchObject({ ok: false, code: 'rejected' })
     expect(judgeFailuresOf(ctx)).toBe(1)
@@ -319,7 +318,7 @@ describe('a judge node binds the decision service', () => {
       pipeline: { judgeTimeoutMs: 20 },
       warnings,
     })
-    await wait(60)
+    await waitFor(() => verdicts.length === 1, 'the judge timeout verdict')
 
     expect(verdicts[0]).toMatchObject({ ok: false, code: 'rejected' })
     expect(judgeFailuresOf(ctx)).toBe(1)
