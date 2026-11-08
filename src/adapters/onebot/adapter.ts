@@ -498,7 +498,7 @@ export class OneBotAdapter implements ChannelAdapter {
       text: true,
       image: { in: true, out: true, fromUrl: true, fromHandle: true },
       file: { in: true, out: true, fromUrl: config.fileFromUrl === true, fromHandle: true },
-      voice: { in: true, out: false, fromUrl: false, fromHandle: false },
+      voice: { in: true, out: true, fromUrl: true, fromHandle: true },
       recall: false,
       history: {
         group: config.history?.group === true,
@@ -856,13 +856,14 @@ export class OneBotAdapter implements ChannelAdapter {
     const segments: { type: string; data: Record<string, string> }[] = []
     if (input.body.length > 0) segments.push({ type: 'text', data: { text: input.body } })
     for (const item of input.media ?? []) {
-      if (item.type !== 'image') {
-        this.#warn?.(`dsbot-channel: dropped a ${item.type} from the send: this version sends images only`)
+      const segment = item.type === 'image' ? 'image' : item.type === 'voice' ? 'record' : undefined
+      if (segment === undefined) {
+        this.#warn?.(`dsbot-channel: dropped a ${item.type} from the send: this version sends images and voice`)
         continue
       }
-      const capability = this.capabilities.image
+      const capability = item.type === 'image' ? this.capabilities.image : this.capabilities.voice
       if (capability.out !== true) {
-        this.#warn?.('dsbot-channel: dropped an image from the send: capabilities.image.out is false')
+        this.#warn?.(`dsbot-channel: dropped a ${item.type} from the send: capabilities.${item.type}.out is false`)
         continue
       }
       if (item.url === null && item.handle === null) {
@@ -875,17 +876,17 @@ export class OneBotAdapter implements ChannelAdapter {
       }
       const source = item.url !== null ? capability.fromUrl : capability.fromHandle
       if (source !== true) {
-        this.#warn?.('dsbot-channel: dropped an image from the send: this channel cannot take it from that source')
+        this.#warn?.(`dsbot-channel: dropped a ${item.type} from the send: this channel cannot take it from that source`)
         continue
       }
       if (item.url === null) {
         const owner = item.owner
         if (owner === undefined || owner.kind !== this.kind || owner.instance !== this.#config.channel) {
-          this.#warn?.('dsbot-channel: dropped an image whose handle belongs to another instance')
+          this.#warn?.(`dsbot-channel: dropped a ${item.type} whose handle belongs to another instance`)
           continue
         }
       }
-      segments.push({ type: 'image', data: { file: (item.url ?? item.handle) as string } })
+      segments.push({ type: segment, data: { file: (item.url ?? item.handle) as string } })
     }
     if (segments.length === 0) return undefined
     if (segments.length === 1 && segments[0]!.type === 'text') return input.body

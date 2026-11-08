@@ -41,6 +41,7 @@ interface Mounted {
   port: number
   apiPort: number
   prompted: string[]
+  sessions: string[]
   calls: { action: string; body: Record<string, unknown> }[]
   tools: ToolLike[]
 }
@@ -52,6 +53,7 @@ async function mount(
 ): Promise<Mounted> {
   const tools: ToolLike[] = []
   const prompted: string[] = []
+  const sessions: string[] = []
   const calls: { action: string; body: Record<string, unknown> }[] = []
   const ctx = new Context()
   const api = createServer((request, response) => {
@@ -86,6 +88,7 @@ async function mount(
         create: () => Promise.resolve({ sessionId: 'session-1' }),
         prompt: (request: { sessionId: string; content: readonly { text?: string }[] }) => {
           prompted.push(request.content.map((part) => part.text ?? '').join(''))
+          sessions.push(request.sessionId)
           const emit = (event: unknown): void => {
             ctx.emit('session/event', { id: request.sessionId } as never, event as never)
           }
@@ -117,7 +120,7 @@ async function mount(
     ],
   })
   disposers.push(() => fork.dispose())
-  return { ctx, port: boundPort(ctx, 'onebot:a'), apiPort, prompted, calls, tools }
+  return { ctx, port: boundPort(ctx, 'onebot:a'), apiPort, prompted, sessions, calls, tools }
 }
 
 const event = (overrides: Record<string, unknown> = {}) => ({
@@ -282,6 +285,51 @@ describe('an OneBot link that carries no media or history yet', () => {
     expect(history.reason).toContain('capabilities.history')
     expect(history.reason).toContain('onebot:a')
     expect(mounted.calls).toHaveLength(1)
+  })
+
+  test('send_voice sends a handle this instance received as a record segment', async () => {
+    const mounted = await mount()
+    expect(
+      await post(mounted.port, event({ message: [{ type: 'record', data: { file: 'ab12.amr' } }] })),
+    ).toBe(204)
+    await waitFor(() => mounted.sessions.length === 1)
+    mounted.calls.length = 0
+
+    const tool = mounted.tools.find((one) => one.name === 'send_voice')
+    if (tool === undefined) throw new Error('send_voice is not registered')
+
+    const answer = JSON.parse(
+      (await tool.execute(
+        { handle: 'ab12.amr', channel: 'onebot:a', target: 'group:30003' },
+        { agent: { id: mounted.sessions[0] } },
+      )) as string,
+    ) as Record<string, unknown>
+
+    expect(answer).toEqual({ ok: true, messageId: '77' })
+    expect(mounted.calls[0]).toMatchObject({
+      action: 'send_group_msg',
+      body: { group_id: '30003', message: [{ type: 'record', data: { file: 'ab12.amr' } }] },
+    })
+  })
+
+  test('send_voice sends a record segment', async () => {
+    const mounted = await mount()
+    const tool = mounted.tools.find((one) => one.name === 'send_voice')
+    if (tool === undefined) throw new Error('send_voice is not registered')
+
+    const answer = JSON.parse(
+      (await tool.execute(
+        { url: 'https://example.test/v.amr', channel: 'onebot:a', target: 'group:30003' },
+        {},
+      )) as string,
+    ) as Record<string, unknown>
+
+    expect(answer).toEqual({ ok: true, messageId: '77' })
+    expect(mounted.calls).toHaveLength(1)
+    expect(mounted.calls[0]).toMatchObject({
+      action: 'send_group_msg',
+      body: { group_id: '30003', message: [{ type: 'record', data: { file: 'https://example.test/v.amr' } }] },
+    })
   })
 
   test('send_file reaches the upload action when the profile opened it', async () => {

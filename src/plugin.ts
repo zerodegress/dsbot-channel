@@ -55,7 +55,7 @@ import { compileReply } from './reply-config.js'
 import type { ReplyFacts } from './reply-config.js'
 import type { PolicyConfig } from './policy-config.js'
 import { PushRouter, createSendText } from './push-tool.js'
-import { CapabilityGate, createReadHistory, createSendFile, createSendImage } from './capability-tools.js'
+import { CapabilityGate, createReadHistory, createSendFile, createSendImage, createSendVoice } from './capability-tools.js'
 import type { PushSource, SendTextTool } from './push-tool.js'
 import type { BotScope } from './session-pipeline.js'
 import { SessionPipelines } from './session-pipeline.js'
@@ -1719,6 +1719,10 @@ async function applyWith(ctx: Context, raw: unknown, options: ChannelDeps = {}):
     const gate = new CapabilityGate({
       router,
       capabilities: (channel) => byChannel.get(channel)?.adapter.capabilities,
+      ownerOf: (channel) => {
+        const held = byChannel.get(channel)
+        return held === undefined ? undefined : { kind: held.adapter.kind, instance: held.config.channel }
+      },
       push: (request, sessionId) => router.push(request, sessionId),
       history: (channel, input) => {
         const adapter = byChannel.get(channel)?.adapter
@@ -1734,6 +1738,7 @@ async function applyWith(ctx: Context, raw: unknown, options: ChannelDeps = {}):
     })
     ctx.effect(() => tools.register(createSendImage(gate)), 'dsbot-channel: send_image tool')
     ctx.effect(() => tools.register(createSendFile(gate)), 'dsbot-channel: send_file tool')
+    ctx.effect(() => tools.register(createSendVoice(gate)), 'dsbot-channel: send_voice tool')
     ctx.effect(() => tools.register(createReadHistory(gate)), 'dsbot-channel: read_history tool')
     const ports: ControlPorts = {
       turnOf: (sessionId) => (sessionId === undefined ? undefined : activeTurns.get(sessionId)),

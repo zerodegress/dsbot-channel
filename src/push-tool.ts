@@ -105,6 +105,11 @@ export class PushRouter {
     return this.#channels
   }
 
+  /** The channel a session came from, when the host recorded one; never inherited across turns. */
+  sourceOf(sessionId: string | undefined): string | undefined {
+    return this.#source(sessionId)?.channel
+  }
+
   /** The channel-by-channel description the tool hands the model. */
   describe(): string {
     if (this.#channels.length === 0) return 'No channel is configured, so this bot cannot send.'

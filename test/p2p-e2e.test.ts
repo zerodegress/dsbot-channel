@@ -1035,6 +1035,7 @@ describe('the send_text tool', () => {
       'send_text',
       'send_image',
       'send_file',
+      'send_voice',
       'read_history',
       'no_reply',
       'decline',

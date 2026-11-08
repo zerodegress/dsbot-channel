@@ -5,6 +5,7 @@ import {
   createReadHistory,
   createSendFile,
   createSendImage,
+  createSendVoice,
 } from '../src/capability-tools.js'
 import { PushRouter } from '../src/push-tool.js'
 import type { PushChannel, PushRequest, PushSource } from '../src/push-tool.js'
@@ -38,8 +39,10 @@ function caps(over: Partial<CapabilitySet> = {}): CapabilitySet {
 }
 
 interface Harness {
+  gate: CapabilityGate
   image: ReturnType<typeof createSendImage>
   file: ReturnType<typeof createSendFile>
+  voice: ReturnType<typeof createSendVoice>
   history: ReturnType<typeof createReadHistory>
   sends: unknown[]
 }
@@ -65,12 +68,15 @@ function harness(
   const gate = new CapabilityGate({
     router,
     capabilities: (channel) => capabilities[channel],
+    ownerOf: (channel) => ({ kind: channel.split(':')[0] ?? channel, instance: channel }),
     ...(sender ? { push: (request: PushRequest, sessionId?: string) => router.push(request, sessionId) } : {}),
     ...(history === undefined ? {} : { history }),
   })
   return {
+    gate,
     image: createSendImage(gate),
     file: createSendFile(gate),
+    voice: createSendVoice(gate),
     history: createReadHistory(gate),
     sends,
   }
@@ -101,6 +107,14 @@ describe('a tool whose capability the channel never declared', () => {
     })
     expect(result).toMatchObject({ ok: false, code: UNSUPPORTED_CAPABILITY })
     expect(result.reason).toContain('capabilities.file.out is false')
+    expect(result.reason).toContain('onebot:main')
+  })
+
+  test('send_voice names the voice bit and the channel', async () => {
+    const { voice } = harness(empty)
+    const result = await call(voice, { url: 'https://example.test/v.amr', channel: 'onebot:main', target: 'group:1' })
+    expect(result).toMatchObject({ ok: false, code: UNSUPPORTED_CAPABILITY, retryable: false })
+    expect(result.reason).toContain('capabilities.voice.out is false')
     expect(result.reason).toContain('onebot:main')
   })
 
@@ -157,6 +171,137 @@ describe('the gate is read at call time, on the channel the call names', () => {
     expect(result.reason).toContain('p2p:a')
     const read = await call(history, {})
     expect(read.reason).toContain('p2p:a')
+  })
+})
+
+describe('a voice send the gate lets through', () => {
+  test('the push carries one voice item from the url', async () => {
+    const { voice, sends } = harness({
+      'onebot:main': caps({ voice: { in: true, out: true, fromUrl: true, fromHandle: false } }),
+    })
+    const result = await call(voice, { url: 'https://example.test/v.amr', channel: 'onebot:main', target: 'group:1' })
+    expect(result).toEqual({ ok: true, messageId: 'sent-1' })
+    expect(sends[0]).toMatchObject({
+      channel: 'onebot:main',
+      target: 'group:1',
+      media: [{ type: 'voice', url: 'https://example.test/v.amr', handle: null }],
+    })
+  })
+
+  test('a handle names the instance that issued it and rides the push', async () => {
+    const { voice, sends } = harness(
+      { 'onebot:main': caps({ voice: { in: true, out: true, fromUrl: true, fromHandle: true } }) },
+      { channel: 'onebot:main', replyTarget: 'group:1' },
+    )
+    const result = await call(voice, { handle: 'v-1', channel: 'onebot:main', target: 'group:1' })
+    expect(result).toEqual({ ok: true, messageId: 'sent-1' })
+    expect(sends[0]).toMatchObject({
+      media: [{ type: 'voice', url: null, handle: 'v-1', owner: { kind: 'onebot', instance: 'onebot:main' } }],
+    })
+  })
+
+  test('a voice call takes exactly one of url and handle', async () => {
+    const { voice } = harness({ 'onebot:main': caps({ voice: { in: true, out: true, fromUrl: true, fromHandle: true } }) })
+    const both = await call(voice, {
+      url: 'https://example.test/v.amr',
+      handle: 'v-1',
+      channel: 'onebot:main',
+      target: 'group:1',
+    })
+    expect(both).toMatchObject({ ok: false, code: 'unsupported_argument' })
+    const neither = await call(voice, { channel: 'onebot:main', target: 'group:1' })
+    expect(neither).toMatchObject({ ok: false, code: 'unsupported_argument' })
+  })
+
+  test('a handle is refused when the call is not in a channel turn', async () => {
+    const { voice } = harness({ 'onebot:main': caps({ voice: { in: true, out: true, fromUrl: true, fromHandle: true } }) })
+    const result = await call(voice, { handle: 'v-1', channel: 'onebot:main', target: 'group:1' })
+    expect(result).toMatchObject({ ok: false, code: 'unsupported_argument' })
+    expect(result.reason).toContain('not in a channel turn')
+  })
+
+  test('a voice url is trimmed and stripped of credentials before the push', async () => {
+    const { voice, sends } = harness({
+      'onebot:main': caps({ voice: { in: true, out: true, fromUrl: true, fromHandle: true } }),
+    })
+    const result = await call(voice, {
+      url: ` https://user:pass@example.test/v.amr `,
+      channel: 'onebot:main',
+      target: 'group:1',
+    })
+    expect(result).toEqual({ ok: true, messageId: 'sent-1' })
+    expect(sends[0]).toMatchObject({ media: [{ type: 'voice', url: 'https://example.test/v.amr', handle: null }] })
+  })
+
+  test('a voice url of exactly the ceiling passes and one over is refused', async () => {
+    const { voice } = harness({
+      'onebot:main': caps({ voice: { in: true, out: true, fromUrl: true, fromHandle: true } }),
+    })
+    const base = 'https://example.test/'
+    const atLimit = `${base}${'a'.repeat(2048 - base.length)}`
+    const overLimit = `${base}${'a'.repeat(2049 - base.length)}`
+    expect(atLimit).toHaveLength(2048)
+    const ok = await call(voice, { url: atLimit, channel: 'onebot:main', target: 'group:1' })
+    expect(ok).toMatchObject({ ok: true })
+    const refused = await call(voice, { url: overLimit, channel: 'onebot:main', target: 'group:1' })
+    expect(refused).toMatchObject({ ok: false, code: 'unsupported_argument' })
+  })
+
+  test('a handle cannot be sent back through another channel', async () => {
+    const { voice } = harness(
+      { 'onebot:main': caps({ voice: { in: true, out: true, fromUrl: true, fromHandle: true } }) },
+      { channel: 'p2p:a', replyTarget: 'peer-a' },
+    )
+    const result = await call(voice, { handle: 'v-1', channel: 'onebot:main', target: 'group:1' })
+    expect(result).toMatchObject({ ok: false, code: 'unsupported_argument' })
+    expect(result.reason).toContain('p2p:a')
+    expect(result.reason).toContain('onebot:main')
+  })
+
+  test('a transport that cannot take a handle says which source is missing', async () => {
+    const { voice } = harness({ 'onebot:main': caps({ voice: { ...NO_MEDIA, out: true } }) })
+    const result = await call(voice, { handle: 'v-1', channel: 'onebot:main', target: 'group:1' })
+    expect(result).toMatchObject({ ok: false, code: UNSUPPORTED_CAPABILITY })
+    expect(result.reason).toContain('capabilities.voice.fromHandle is false')
+  })
+
+  test('the gate itself enforces the web scheme, the ceiling and the handle token', async () => {
+    const { gate } = harness({ 'onebot:main': caps({ voice: { in: true, out: true, fromUrl: true, fromHandle: true } }) })
+    const nonWeb = await gate.sendVoice({ url: 'file:///etc/passwd', channel: 'onebot:main', target: 'group:1' }, undefined)
+    expect(nonWeb).toMatchObject({ ok: false, code: 'unsupported_argument' })
+    const long = await gate.sendVoice(
+      { url: `https://example.test/${'a'.repeat(2100)}`, channel: 'onebot:main', target: 'group:1' },
+      undefined,
+    )
+    expect(long).toMatchObject({ ok: false, code: 'unsupported_argument' })
+    const spaced = await gate.sendVoice({ handle: 'has space', channel: 'onebot:main', target: 'group:1' }, undefined)
+    expect(spaced).toMatchObject({ ok: false, code: 'unsupported_argument' })
+  })
+
+  test('a voice url longer than the ceiling is refused before the capability', async () => {
+    const { voice } = harness(empty)
+    const result = await call(voice, {
+      url: `https://example.test/${'a'.repeat(2100)}`,
+      channel: 'onebot:main',
+      target: 'group:1',
+    })
+    expect(result).toMatchObject({ ok: false, code: 'unsupported_argument' })
+    expect(result.reason).toContain('2048')
+  })
+
+  test('a handle argument that is not one printable token is refused before the capability', async () => {
+    const { voice } = harness(empty)
+    for (const handle of ['has space', 'has]bracket', 'has=equals', 'x'.repeat(300)]) {
+      const result = await call(voice, { handle, channel: 'onebot:main', target: 'group:1' })
+      expect(result).toMatchObject({ ok: false, code: 'unsupported_argument' })
+    }
+  })
+
+  test('a transport that cannot take a url says which source is missing', async () => {
+    const { voice } = harness({ 'onebot:main': caps({ voice: { ...NO_MEDIA, out: true } }) })
+    const result = await call(voice, { url: 'https://example.test/v.amr', channel: 'onebot:main', target: 'group:1' })
+    expect(result).toMatchObject({ ok: false, code: UNSUPPORTED_CAPABILITY })
+    expect(result.reason).toContain('capabilities.voice.fromUrl is false')
   })
 })
 
