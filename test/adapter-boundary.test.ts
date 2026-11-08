@@ -86,7 +86,7 @@ describe('the mention switch a profile sets', () => {
 
 describe('the core does not reach into a transport', () => {
   test('no file outside src/adapters and the composition root names the adapter directory', () => {
-    const root = join(import.meta.dirname, '..', 'src')
+    const root = join(import.meta.dirname, '..', 'packages', 'core', 'src')
     const offenders = sources(root)
       .filter(
         (path) =>
@@ -159,7 +159,7 @@ describe('the package surface', () => {
 
 describe('the observation services', () => {
   test('are only wired into the services a host reads, never into a decision path', () => {
-    const plugin = readFileSync(join(import.meta.dirname, '..', 'src', 'plugin.ts'), 'utf8')
+    const plugin = readFileSync(join(import.meta.dirname, '..', 'packages', 'core', 'src', 'plugin.ts'), 'utf8')
     const lines = plugin.split('\n')
     const reads = lines
       .map((line, index) => ({ line, index: index + 1 }))
@@ -171,7 +171,7 @@ describe('the observation services', () => {
 
 describe('the round key has one spelling', () => {
   test('only the gate builds a bot|session key', () => {
-    const root = join(import.meta.dirname, '..', 'src')
+    const root = join(import.meta.dirname, '..', 'packages', 'core', 'src')
     const offenders = sources(root)
       .filter((path) => !path.endsWith(join('src', 'inbound-gate.ts')))
       .filter((path) => /`\$\{botId\}\|/.test(readFileSync(path, 'utf8')))

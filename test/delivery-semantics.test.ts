@@ -227,7 +227,7 @@ describe('the order that makes a 2xx safe', () => {
   test('the claim is committed before the response body is built', async () => {
     const { readFileSync } = await import('node:fs')
     const { join } = await import('node:path')
-    const source = readFileSync(join(import.meta.dirname, '..', 'src', 'adapters', 'p2p', 'p2p-protocol.ts'), 'utf8')
+    const source = readFileSync(join(import.meta.dirname, '..', 'packages', 'p2p', 'src', 'p2p-protocol.ts'), 'utf8')
     const commit = source.indexOf('table.commit(')
     const answer = source.indexOf('return { ok: true, status: 200', commit)
     expect(commit).toBeGreaterThan(0)

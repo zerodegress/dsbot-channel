@@ -1,5 +1,5 @@
-import type { AdapterFactory, AdapterMount } from '../../adapter-registry.js'
-import { ConfigError, assertBindHost } from '../../config.js'
+import type { AdapterFactory, AdapterMount } from '@dsbot-channel/core/adapter-registry.js'
+import { ConfigError, assertBindHost } from '@dsbot-channel/core/config.js'
 import { DEFAULT_WEBHOOK_HOST, DEFAULT_WEBHOOK_PATH, DEFAULT_WEBHOOK_PORT, WebhookAdapter } from './adapter.js'
 import type { WebhookConfig } from './adapter.js'
 import { WEBHOOK_DIALECTS } from './mapping.js'

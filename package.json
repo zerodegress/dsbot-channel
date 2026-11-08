@@ -59,8 +59,8 @@
     "node": "^20.19.0 || >=22.12.0"
   },
   "scripts": {
-    "build": "pnpm build:dist && pnpm verify:dist",
-    "build:dist": "pnpm clean && rolldown -c && tsc -p tsconfig.json",
+    "build": "pnpm --workspace-concurrency=1 -r build && pnpm build:meta && pnpm verify:dist",
+    "build:dist": "pnpm build:meta",
     "build:debug": "SOURCE_MAP=1 pnpm build",
     "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
     "typecheck": "tsc -p tsconfig.test.json",
@@ -68,10 +68,11 @@
     "lint:fix": "eslint . --fix",
     "test": "vitest run",
     "test:watch": "vitest",
-    "verify:dist": "node scripts/verify-dist.mjs",
+    "verify:dist": "node scripts/verify-dist.mjs . && pnpm -r verify:dist",
     "prepack": "pnpm build",
     "prepublishOnly": "pnpm lint && pnpm typecheck && pnpm test && pnpm audit:prod && pnpm build",
-    "audit:prod": "pnpm audit --prod"
+    "audit:prod": "pnpm audit --prod",
+    "build:meta": "pnpm clean && rolldown -c && tsc -p tsconfig.json"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.0.5",
@@ -82,6 +83,11 @@
     "@deepseek-ai/cordis": "^4.0.5",
     "@deepseek-ai/dsh-tools": "^0.2.1-rc.4 || >=0.2.2-rc.1 <0.3.0-0",
     "@deepseek-ai/schemastery": "^3.18.5",
+    "@dsbot-channel/core": "workspace:^",
+    "@dsbot-channel/mail": "workspace:^",
+    "@dsbot-channel/onebot": "workspace:^",
+    "@dsbot-channel/p2p": "workspace:^",
+    "@dsbot-channel/webhook": "workspace:^",
     "@eslint/js": "~10.0.1",
     "@types/node": "~22.20.5",
     "@types/ws": "~8.18.1",

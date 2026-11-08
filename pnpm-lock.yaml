@@ -27,6 +27,21 @@ importers:
       '@deepseek-ai/schemastery':
         specifier: ^3.18.5
         version: 3.18.5
+      '@dsbot-channel/core':
+        specifier: workspace:^
+        version: link:packages/core
+      '@dsbot-channel/mail':
+        specifier: workspace:^
+        version: link:packages/mail
+      '@dsbot-channel/onebot':
+        specifier: workspace:^
+        version: link:packages/onebot
+      '@dsbot-channel/p2p':
+        specifier: workspace:^
+        version: link:packages/p2p
+      '@dsbot-channel/webhook':
+        specifier: workspace:^
+        version: link:packages/webhook
       '@eslint/js':
         specifier: ~10.0.1
         version: 10.0.1(eslint@10.13.0)

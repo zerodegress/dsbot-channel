@@ -1,5 +1,5 @@
-import type { AdapterFactory, AdapterMount } from '../../adapter-registry.js'
-import { ConfigError } from '../../config.js'
+import type { AdapterFactory, AdapterMount } from '@dsbot-channel/core/adapter-registry.js'
+import { ConfigError } from '@dsbot-channel/core/config.js'
 import { MailAdapter } from './adapter.js'
 import type { MailConfig } from './adapter.js'
 

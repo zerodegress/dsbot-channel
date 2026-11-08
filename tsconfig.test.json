@@ -4,7 +4,47 @@
     "noEmit": true,
     "emitDeclarationOnly": false,
     "rootDir": ".",
-    "types": ["node"]
+    "types": [
+      "node"
+    ],
+    "paths": {
+      "@dsbot-channel/core": [
+        "packages/core/src/index.ts"
+      ],
+      "@dsbot-channel/core/*": [
+        "packages/core/src/*"
+      ],
+      "@dsbot-channel/p2p": [
+        "packages/p2p/src/index.ts"
+      ],
+      "@dsbot-channel/p2p/*": [
+        "packages/p2p/src/*"
+      ],
+      "@dsbot-channel/onebot": [
+        "packages/onebot/src/index.ts"
+      ],
+      "@dsbot-channel/onebot/*": [
+        "packages/onebot/src/*"
+      ],
+      "@dsbot-channel/mail": [
+        "packages/mail/src/index.ts"
+      ],
+      "@dsbot-channel/mail/*": [
+        "packages/mail/src/*"
+      ],
+      "@dsbot-channel/webhook": [
+        "packages/webhook/src/index.ts"
+      ],
+      "@dsbot-channel/webhook/*": [
+        "packages/webhook/src/*"
+      ]
+    },
+    "baseUrl": "."
   },
-  "include": ["src/**/*.ts", "test/**/*.ts", "*.config.ts"]
+  "include": [
+    "src/**/*.ts",
+    "packages/*/src/**/*.ts",
+    "test/**/*.ts",
+    "*.config.ts"
+  ]
 }
