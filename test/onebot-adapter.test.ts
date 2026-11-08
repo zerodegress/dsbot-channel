@@ -480,7 +480,7 @@ describe('the onebot status', () => {
       mention: true,
       reply: true,
       image: { in: true, out: true, fromUrl: true, fromHandle: true },
-      voice: { in: true, out: false },
+      voice: { in: true, out: true, fromUrl: true, fromHandle: true },
     })
     expect(adapter.capabilities).toEqual(status.capabilities)
     expect('refuse' in adapter).toBe(false)
