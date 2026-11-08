@@ -1171,6 +1171,8 @@ async function applyWith(ctx: Context, raw: unknown, options: ChannelDeps = {}):
       })
     }
     let hold: Hold | undefined
+    let boundSession: string | undefined
+    let boundSource: PushSource | undefined
     try {
       hold = runtime.billing.begin(adapter.botName, message.sessionKey, message.eventKey)
       const mode = runtime.reply.modeFor(replyFactsOf(last))
@@ -1202,12 +1204,14 @@ async function applyWith(ctx: Context, raw: unknown, options: ChannelDeps = {}):
         peer: message.sessionKey,
         requestId: message.requestId,
         onSession: (sessionId) => {
+          boundSession = sessionId
           activeTurns.set(sessionId, turnRef)
-          sources.set(sessionId, {
+          boundSource = {
             channel: adapter.channel,
             ...(transport.capabilities.outbound === false ? {} : { replyTarget: message.replyTarget }),
             sender: message.author.senderId,
-          })
+          }
+          sources.set(sessionId, boundSource)
         },
         text:
           blocks.length === 0
@@ -1306,6 +1310,10 @@ async function applyWith(ctx: Context, raw: unknown, options: ChannelDeps = {}):
           (sentParts > 0 ? ` (after ${sentParts} part(s))` : ''),
       )
     } finally {
+      if (boundSession !== undefined) {
+        if (activeTurns.get(boundSession) === turnRef) activeTurns.delete(boundSession)
+        if (sources.get(boundSession) === boundSource) sources.delete(boundSession)
+      }
       if (hold !== undefined) runtime.billing.refund(hold)
     }
   }

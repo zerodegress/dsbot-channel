@@ -70,6 +70,7 @@ class StubSessions {
   readonly #replies: number
   readonly #failTimes: number
   #count = 0
+  onPrompt?: ((sessionId: string) => Promise<void> | void) | undefined
 
   constructor(ctx: Context, replies = 1, failTimes = 0) {
     this.#ctx = ctx
@@ -84,7 +85,7 @@ class StubSessions {
     return Promise.resolve({ sessionId })
   }
 
-  prompt(
+  async prompt(
     request: Prompted & { content: readonly { type: 'text'; text: string }[] },
     signal: AbortSignal,
   ): Promise<{ accepted: boolean }> {
@@ -93,8 +94,9 @@ class StubSessions {
     const text = request.content.map((part) => part.text).join('')
     this.prompted.push({ sessionId: request.sessionId, requestId: request.requestId, text })
     if (this.prompted.length <= this.#failTimes) {
-      return Promise.reject(new Error('the session could not run this turn'))
+      throw new Error('the session could not run this turn')
     }
+    if (this.onPrompt !== undefined) await this.onPrompt(request.sessionId)
     const reply = this.prompted.length > this.#replies ? '' : `reply:${text}`
     const emit = (event: unknown): void => {
       this.#ctx.emit('session/event', { id: request.sessionId } as never, event as never)
@@ -105,7 +107,7 @@ class StubSessions {
       data: { message: { content: reply.length > 0 ? [{ type: 'text', text: reply }] : [] } },
     })
     emit({ type: 'turn/end' })
-    return Promise.resolve({ accepted: true })
+    return { accepted: true }
   }
 }
 
@@ -1070,30 +1072,38 @@ describe('the send_text tool', () => {
 
   test('a push with no arguments answers the peer that just messaged this session', async () => {
     const { tools, sessions, portB } = await mountPair()
+    let pushed: Record<string, unknown> | undefined
+    sessions.onPrompt = async (sessionId) => {
+      if (pushed !== undefined) return
+      const raw = await tools[0]?.execute({ text: 'back' }, { agent: { id: sessionId } })
+      pushed = JSON.parse(raw as string) as Record<string, unknown>
+    }
+
     await send(portB, 'evt-1', 'hello')
-    await waitFor(() => sessions.prompted.length > 0)
-    const sessionId = sessions.prompted[0]?.sessionId as string
+    await waitFor(() => pushed !== undefined)
 
-    const raw = await tools[0]?.execute({ text: 'back' }, { agent: { id: sessionId } })
-    const result = JSON.parse(raw as string) as Record<string, unknown>
-
-    expect(result).toMatchObject({ ok: true, channel: 'inst-b', target: 'inst-a' })
+    expect(pushed).toMatchObject({ ok: true, channel: 'inst-b', target: 'inst-a' })
     await waitFor(() => sessions.prompted.some((entry) => entry.text.includes('back')))
   })
 
   test('one idempotency key delivers once and replays the same message id', async () => {
     const { tools, sessions, portB } = await mountPair()
+    let first: Record<string, unknown> | undefined
+    let second: Record<string, unknown> | undefined
+    sessions.onPrompt = async (sessionId) => {
+      if (first !== undefined) return
+      first = JSON.parse(
+        (await tools[0]?.execute({ text: 'once', idempotencyKey: 'k1' }, { agent: { id: sessionId } })) as string,
+      ) as Record<string, unknown>
+      second = JSON.parse(
+        (await tools[0]?.execute({ text: 'once', idempotencyKey: 'k1' }, { agent: { id: sessionId } })) as string,
+      ) as Record<string, unknown>
+    }
+
     await send(portB, 'evt-1', 'hello')
-    await waitFor(() => sessions.prompted.length > 0)
-    const sessionId = sessions.prompted[0]?.sessionId as string
+    await waitFor(() => second !== undefined)
 
-    const first = JSON.parse(
-      (await tools[0]?.execute({ text: 'once', idempotencyKey: 'k1' }, { agent: { id: sessionId } })) as string,
-    )
-    const second = JSON.parse(
-      (await tools[0]?.execute({ text: 'once', idempotencyKey: 'k1' }, { agent: { id: sessionId } })) as string,
-    )
-
+    expect(first).toMatchObject({ ok: true })
     expect(second).toEqual(first)
   })
 })
@@ -2744,6 +2754,16 @@ describe('an active push to another peer on the same channel', () => {
     forks.push(fork)
     const portB = boundPort(ctx, 'inst-b')
 
+    let pushed: Record<string, unknown> | undefined
+    sessions.onPrompt = async (sessionId) => {
+      if (pushed !== undefined) return
+      const push = tools.find((tool) => tool.name === 'send_text')
+      if (push === undefined) throw new Error('send_text is not registered')
+      pushed = JSON.parse(
+        (await push.execute({ text: 'to c', target: 'inst-c' }, { agent: { id: sessionId } })) as string,
+      ) as Record<string, unknown>
+    }
+
     try {
       await sendToPeer({
         peer: { instance: 'inst-b', secret: REF, url: `http://127.0.0.1:${portB}` },
@@ -2754,14 +2774,9 @@ describe('an active push to another peer on the same channel', () => {
         sender: 'bot-a',
         instance: 'inst-a',
       })
-      await waitFor(() => sessions.prompted.length > 0)
-      const sessionId = sessions.prompted[0]?.sessionId as string
-      const push = tools.find((tool) => tool.name === 'send_text')
-      expect(push).toBeDefined()
-
-      await push!.execute({ text: 'to c', target: 'inst-c' }, { agent: { id: sessionId } })
-
+      await waitFor(() => pushed !== undefined)
       await waitFor(() => posted.length > 0)
+      expect(pushed).toMatchObject({ ok: true })
       expect(posted[0]).toMatchObject({ to: 'bot-c', instance: 'inst-b', sender: 'bot-b', body: 'to c' })
     } finally {
       capture.close()

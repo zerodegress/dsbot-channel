@@ -44,6 +44,7 @@ interface Mounted {
   sessions: string[]
   calls: { action: string; body: Record<string, unknown> }[]
   tools: ToolLike[]
+  hooks: { onPrompt?: (sessionId: string) => Promise<void> | void }
 }
 
 async function mount(
@@ -55,6 +56,7 @@ async function mount(
   const prompted: string[] = []
   const sessions: string[] = []
   const calls: { action: string; body: Record<string, unknown> }[] = []
+  const hooks: Mounted['hooks'] = {}
   const ctx = new Context()
   const api = createServer((request, response) => {
     let raw = ''
@@ -86,16 +88,17 @@ async function mount(
       scope.provide('sessionController')
       scope.set('sessionController', {
         create: () => Promise.resolve({ sessionId: 'session-1' }),
-        prompt: (request: { sessionId: string; content: readonly { text?: string }[] }) => {
+        prompt: async (request: { sessionId: string; content: readonly { text?: string }[] }) => {
           prompted.push(request.content.map((part) => part.text ?? '').join(''))
           sessions.push(request.sessionId)
+          if (hooks.onPrompt !== undefined) await hooks.onPrompt(request.sessionId)
           const emit = (event: unknown): void => {
             ctx.emit('session/event', { id: request.sessionId } as never, event as never)
           }
           emit({ type: 'turn/start' })
           emit({ type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'onebot 回复' }] } } })
           emit({ type: 'turn/end' })
-          return Promise.resolve({ accepted: true })
+          return { accepted: true }
         },
       })
     },
@@ -120,7 +123,7 @@ async function mount(
     ],
   })
   disposers.push(() => fork.dispose())
-  return { ctx, port: boundPort(ctx, 'onebot:a'), apiPort, prompted, sessions, calls, tools }
+  return { ctx, port: boundPort(ctx, 'onebot:a'), apiPort, prompted, sessions, calls, tools, hooks }
 }
 
 const event = (overrides: Record<string, unknown> = {}) => ({
@@ -289,28 +292,36 @@ describe('an OneBot link that carries no media or history yet', () => {
 
   test('send_voice sends a handle this instance received as a record segment', async () => {
     const mounted = await mount()
+    const tool = mounted.tools.find((one) => one.name === 'send_voice')
+    if (tool === undefined) throw new Error('send_voice is not registered')
+    let answer: Record<string, unknown> | undefined
+    mounted.hooks.onPrompt = async (sessionId) => {
+      if (answer !== undefined) return
+      answer = JSON.parse(
+        (await tool.execute(
+          { handle: 'ab12.amr', channel: 'onebot:a', target: 'group:30003' },
+          { agent: { id: sessionId } },
+        )) as string,
+      ) as Record<string, unknown>
+    }
     expect(
       await post(mounted.port, event({ message: [{ type: 'record', data: { file: 'ab12.amr' } }] })),
     ).toBe(204)
-    await waitFor(() => mounted.sessions.length === 1)
-    await waitFor(() => mounted.calls.length > 0)
-    mounted.calls.length = 0
-
-    const tool = mounted.tools.find((one) => one.name === 'send_voice')
-    if (tool === undefined) throw new Error('send_voice is not registered')
-
-    const answer = JSON.parse(
-      (await tool.execute(
-        { handle: 'ab12.amr', channel: 'onebot:a', target: 'group:30003' },
-        { agent: { id: mounted.sessions[0] } },
-      )) as string,
-    ) as Record<string, unknown>
+    await waitFor(() => answer !== undefined)
 
     expect(answer).toEqual({ ok: true, messageId: '77' })
     expect(mounted.calls[0]).toMatchObject({
       action: 'send_group_msg',
       body: { group_id: '30003', message: [{ type: 'record', data: { file: 'ab12.amr' } }] },
     })
+
+    const late = JSON.parse(
+      (await tool.execute(
+        { handle: 'ab12.amr', channel: 'onebot:a', target: 'group:30003' },
+        { agent: { id: mounted.sessions[0] } },
+      )) as string,
+    ) as Record<string, unknown>
+    expect(late).toMatchObject({ ok: false, code: 'unsupported_argument' })
   })
 
   test('send_voice sends a record segment', async () => {
@@ -335,28 +346,36 @@ describe('an OneBot link that carries no media or history yet', () => {
 
   test('send_file sends a handle this instance received', async () => {
     const mounted = await mount()
+    const tool = mounted.tools.find((one) => one.name === 'send_file')
+    if (tool === undefined) throw new Error('send_file is not registered')
+    let answer: Record<string, unknown> | undefined
+    mounted.hooks.onPrompt = async (sessionId) => {
+      if (answer !== undefined) return
+      answer = JSON.parse(
+        (await tool.execute(
+          { handle: 'f-9', name: 'report.pdf', channel: 'onebot:a', target: 'group:30003' },
+          { agent: { id: sessionId } },
+        )) as string,
+      ) as Record<string, unknown>
+    }
     expect(
       await post(mounted.port, event({ message: [{ type: 'file', data: { file: 'f-9', name: 'report.pdf' } }] })),
     ).toBe(204)
-    await waitFor(() => mounted.sessions.length === 1)
-    await waitFor(() => mounted.calls.length > 0)
-    mounted.calls.length = 0
-
-    const tool = mounted.tools.find((one) => one.name === 'send_file')
-    if (tool === undefined) throw new Error('send_file is not registered')
-
-    const answer = JSON.parse(
-      (await tool.execute(
-        { handle: 'f-9', name: 'report.pdf', channel: 'onebot:a', target: 'group:30003' },
-        { agent: { id: mounted.sessions[0] } },
-      )) as string,
-    ) as Record<string, unknown>
+    await waitFor(() => answer !== undefined)
 
     expect(answer).toEqual({ ok: true, messageId: '77' })
     expect(mounted.calls[0]).toMatchObject({
       action: 'upload_group_file',
       body: { group_id: '30003', file: 'f-9', name: 'report.pdf' },
     })
+
+    const late = JSON.parse(
+      (await tool.execute(
+        { handle: 'f-9', name: 'report.pdf', channel: 'onebot:a', target: 'group:30003' },
+        { agent: { id: mounted.sessions[0] } },
+      )) as string,
+    ) as Record<string, unknown>
+    expect(late).toMatchObject({ ok: false, code: 'unsupported_argument' })
   })
 
   test('send_file reaches the upload action when the profile opened it', async () => {
