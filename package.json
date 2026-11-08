@@ -68,13 +68,14 @@
     "lint:fix": "eslint . --fix",
     "test": "vitest run",
     "test:watch": "vitest",
-    "verify:dist": "node scripts/verify-dist.mjs . && node scripts/snapshot-exports.mjs --check && pnpm -r verify:dist",
+    "verify:dist": "node scripts/check-boundaries.mjs && node scripts/verify-dist.mjs . && node scripts/snapshot-exports.mjs --check && pnpm -r verify:dist",
     "prepack": "pnpm build",
     "prepublishOnly": "pnpm lint && pnpm typecheck && pnpm test && pnpm audit:prod && pnpm build",
     "audit:prod": "pnpm audit --prod",
     "build:meta": "pnpm assemble:skill && pnpm clean && rolldown -c && tsc -p tsconfig.json",
     "assemble:skill": "node scripts/assemble-skill.mjs",
-    "snapshot:exports": "node scripts/snapshot-exports.mjs"
+    "snapshot:exports": "node scripts/snapshot-exports.mjs",
+    "check:boundaries": "node scripts/check-boundaries.mjs"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.0.5",
