@@ -158,6 +158,19 @@ describe('an onebot group message through the mounted plugin', () => {
     expect(mounted.calls[0]).toMatchObject({ action: 'send_group_msg', body: { group_id: '12345', message: 'onebot 回复' } })
   })
 
+  test('an image-only message carries its address into the turn', async () => {
+    const mounted = await mount()
+    expect(
+      await post(
+        mounted.port,
+        event({ message: [{ type: 'image', data: { url: 'https://example.test/a.png', file: 'ab12.image' } }] }),
+      ),
+    ).toBe(204)
+    await waitFor(() => mounted.prompted.length === 1)
+
+    expect(mounted.prompted[0]).toContain('[image url=https://example.test/a.png handle=ab12.image]')
+  })
+
   test('requireMention refuses a group message that names nobody', async () => {
     const mounted = await mount({ requireMention: true })
     expect(await post(mounted.port, event({ message_id: 32, message: [{ type: 'text', data: { text: '随便聊聊' } }] }))).toBe(204)

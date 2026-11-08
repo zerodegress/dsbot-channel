@@ -185,7 +185,7 @@ export class CapabilityGate {
     const addressed = this.#router.resolve(request, sessionId)
     if ('ok' in addressed) return addressed
     const channel = addressed.channel.channel
-    const capability = this.#capabilities(channel)?.[type]
+    const capability = type === 'video' ? undefined : this.#capabilities(channel)?.[type]
     if (capability?.out !== true) {
       return fail(UNSUPPORTED_CAPABILITY, `channel "${channel}" cannot ${action}: capabilities.${type}.out is false; ${hint}`)
     }

@@ -13,7 +13,7 @@ function msg(overrides: Partial<BufferedMessage> & { eventKey: string }): Buffer
     authorKind: 'person',
     replyTo: null,
     text: '',
-    media: [],
+    media: '',
     ...overrides,
   }
 }
@@ -109,14 +109,27 @@ describe('the block a turn reads', () => {
   test('starts with a line that says what it is, one message per line', () => {
     const block = renderContext([
       msg({ eventKey: 'a', senderId: '10001', nickname: '阿明', text: '你好' }),
-      msg({ eventKey: 'b', senderId: '20002', text: '看图', media: ['image'] }),
+      msg({
+        eventKey: 'b',
+        senderId: '20002',
+        text: '看图',
+        media: '[image url=https://example.test/a.png]',
+      }),
     ])
 
     expect(block.split('\n')).toEqual([
       '[context] messages this bot did not answer',
       '[onebot:inst-a · group:12345 · 阿明 (10001, person)]: 你好',
-      '[onebot:inst-a · group:12345 · 20002 (person)]: 看图 [image]',
+      '[onebot:inst-a · group:12345 · 20002 (person)]: 看图 [image url=https://example.test/a.png]',
     ])
+  })
+
+  test('a long body is cut but the placeholder survives', () => {
+    const buffer = new ContextBuffer({ messages: 10 })
+    buffer.record('g', msg({ eventKey: 'a', text: 'x'.repeat(400), media: '[image url=https://example.test/a.png]' }))
+    const line = contextLine(buffer.entries('g')[0]!)
+    expect(line.endsWith('[image url=https://example.test/a.png]')).toBe(true)
+    expect(line.length).toBeLessThan(400)
   })
 
   test('has nothing to show when there is nothing to read', () => {
@@ -124,10 +137,10 @@ describe('the block a turn reads', () => {
   })
 
   test('a message with only media carries only its placeholder', () => {
-    expect(contextLine(msg({ eventKey: 'a', media: ['file'] }))).toBe(
-      '[onebot:inst-a · group:12345 · u1 (person)]: [file]',
+    expect(contextLine(msg({ eventKey: 'a', media: '[file handle=h-1]' }))).toBe(
+      '[onebot:inst-a · group:12345 · u1 (person)]: [file handle=h-1]',
     )
-    expect(contextLine(msg({ eventKey: 'a', media: ['voice', 'image'] }))).toBe(
+    expect(contextLine(msg({ eventKey: 'a', media: '[voice] [image]' }))).toBe(
       '[onebot:inst-a · group:12345 · u1 (person)]: [voice] [image]',
     )
   })

@@ -89,7 +89,7 @@ describe('a media reference the core carries', () => {
   })
 
   test('the media type stays a closed set', () => {
-    expect(() => buildEvent(media({ type: 'video', url: 'u', handle: null }))).toThrow(/type must be one of/)
+    expect(() => buildEvent(media({ type: 'sticker', url: 'u', handle: null }))).toThrow(/type must be one of/)
   })
 })
 
