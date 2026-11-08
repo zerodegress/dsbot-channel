@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vitest'
 import { SessionAnchor } from '../src/bot-sessions.js'
 import { PeerSessions, TurnTimeoutError } from '../src/peer-sessions.js'
 import type { PromptRequest, SessionControllerLike, SessionEventLike } from '../src/peer-sessions.js'
+import { waitFor } from './wait.js'
 
 type Observer = (sessionId: string, event: SessionEventLike) => void
 
@@ -534,7 +535,7 @@ describe('disposing the bridge', () => {
     controller.onPrompt = (request) => events.emit(request.sessionId, { type: 'turn/start' })
 
     const running = bridge.runTurn({ peer: 'peer-a', requestId: 'evt-1', text: 'hi' })
-    while (controller.prompts.length === 0) await new Promise((resolve) => setTimeout(resolve, 5))
+    await waitFor(() => controller.prompts.length === 1, 'the turn to prompt')
     expect(controller.prompts).toHaveLength(1)
 
     bridge.dispose()
@@ -549,7 +550,7 @@ describe('disposing the bridge', () => {
     controller.onPrompt = (request) => events.emit(request.sessionId, { type: 'turn/start' })
 
     const first = bridge.runTurn({ peer: 'peer-a', requestId: 'evt-1', text: 'one' })
-    await flush()
+    await waitFor(() => controller.prompts.length === 1, 'the first turn to prompt')
     const second = bridge.runTurn({ peer: 'peer-a', requestId: 'evt-2', text: 'two' })
     await flush()
     expect(controller.prompts).toHaveLength(1)
@@ -566,7 +567,7 @@ describe('disposing the bridge', () => {
     controller.onPrompt = (request) => events.emit(request.sessionId, { type: 'turn/start' })
 
     const running = bridge.runTurn({ peer: 'peer-a', requestId: 'evt-1', text: 'hi' })
-    await flush()
+    await waitFor(() => controller.prompts.length === 1, 'the turn to prompt')
 
     bridge.dispose()
     bridge.dispose()
