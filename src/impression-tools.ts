@@ -20,6 +20,7 @@ import {
   impressionId,
   mergeEvidence,
 } from './impressions.js'
+import { NO_TURN, P2P_IMPRESSION } from './tool-errors.js'
 
 /** What the tools may touch: a store per bot, the turn they run inside, and one clock. */
 export interface ImpressionPorts {
@@ -28,8 +29,6 @@ export interface ImpressionPorts {
   now: () => number
 }
 
-const NO_TURN = 'this tool is only available while answering a message'
-const P2P = 'a peer-to-peer turn has no impression partition'
 const SHAREABLE = SHAREABLE_KINDS.join(', ')
 
 type Failure = { ok: false; code: ImpressionFailureCode; retryable: false; reason: string }
@@ -58,14 +57,18 @@ function groupKeyOf(turn: TurnRef): string {
 
 function resolveSubject(turn: TurnRef, about: unknown): Resolved {
   if (about !== undefined && about !== 'group') {
-    return fail('unsupported_argument', 'about may only be "group"')
+    return fail('unsupported_argument', 'about may only be "group".')
   }
   if (about === 'group') {
-    if (turn.scope !== 'group') return fail('unsupported', 'a group archive only exists inside a group turn')
+    if (turn.scope !== 'group') {
+      return fail('unsupported', 'A group archive only exists inside a group turn; omit about to note the sender.')
+    }
     const key = groupKeyOf(turn)
     return { ok: true, subject: { subject: key, subjectKind: 'group', scope: 'group', groupKey: key } }
   }
-  if (turn.personId === null) return fail('no_identity', 'this account has no identity binding')
+  if (turn.personId === null) {
+    return fail('no_identity', 'This account has no identity binding, so there is no person to note; ask the operator to bind it.')
+  }
   if (turn.scope === 'group') {
     return {
       ok: true,
@@ -80,12 +83,13 @@ function evidenceOf(turn: TurnRef, at: number): ImpressionEvidence[] {
 }
 
 function textProblem(text: unknown): string | undefined {
-  if (typeof text !== 'string' || text.trim().length === 0) return 'text must be a non-empty string'
+  const problem = `text must be one printable line of at most ${IMPRESSION_TEXT_MAX} characters.`
+  if (typeof text !== 'string' || text.trim().length === 0) return problem
   const flat = text.trim()
-  if (flat.length > IMPRESSION_TEXT_MAX) return `text is longer than ${IMPRESSION_TEXT_MAX} characters`
+  if (flat.length > IMPRESSION_TEXT_MAX) return problem
   for (const character of flat) {
     const code = character.codePointAt(0) ?? 0
-    if (code <= 0x1f || code === 0x7f) return 'text must stay on one printable line'
+    if (code <= 0x1f || code === 0x7f) return problem
   }
   return undefined
 }
@@ -104,13 +108,13 @@ function confidenceOf(value: unknown): number | undefined {
 
 function storeOf(ports: ImpressionPorts, turn: TurnRef): ImpressionStore | Failure {
   const store = ports.storeOf(turn.bot)
-  return store ?? fail('storage_error', 'no impression store is configured for this bot')
+  return store ?? fail('storage_error', 'No impression store is configured for this bot; ask the operator to configure one.')
 }
 
 function limitOf(value: unknown): { ok: true; limit: number } | Failure {
   if (value === undefined) return { ok: true, limit: IMPRESSION_GET_MAX }
   if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > IMPRESSION_GET_MAX) {
-    return fail('unsupported_argument', `limit must be a whole number between 1 and ${IMPRESSION_GET_MAX}`)
+    return fail('unsupported_argument', `limit must be a whole number between 1 and ${IMPRESSION_GET_MAX}.`)
   }
   return { ok: true, limit: value }
 }
@@ -118,10 +122,14 @@ function limitOf(value: unknown): { ok: true; limit: number } | Failure {
 function partitionProblem(turn: TurnRef, subject: Subject, scope: ImpressionScope | 'cross'): string | undefined {
   if (scope === 'cross') return undefined
   if (subject.subjectKind === 'group') {
-    return scope === 'group' ? undefined : 'a group archive has no c2c partition'
+    return scope === 'group' ? undefined : 'A group archive has no c2c partition; use scope "group".'
   }
-  if (scope === 'c2c' && turn.scope === 'group') return 'c2c impressions are only read in a private chat'
-  if (scope === 'group' && turn.scope !== 'group') return 'group impressions are only read in the group they came from'
+  if (scope === 'c2c' && turn.scope === 'group') {
+    return 'C2c impressions are only read in a private chat; use scope "group" or "cross".'
+  }
+  if (scope === 'group' && turn.scope !== 'group') {
+    return 'Group impressions are only read in the group they came from; use scope "c2c" or "cross".'
+  }
   return undefined
 }
 
@@ -130,16 +138,17 @@ export function createImpressionPut(ports: ImpressionPorts) {
   return defineTool({
     name: 'impression_put',
     description:
-      'Keep one short note about the person this turn answers, or with about "group" about this group. The note is stored with the messages that support it; it does not answer the message.',
+      'Keep one short note about the person this channel turn answers, or with about "group" about this group. The note is stored with the messages that support it and does not answer the message. Only inside a channel turn; a peer-to-peer turn has no impression partition.',
     parameters: {
-      text: { type: 'string', required: true, description: 'One printable line, at most 240 characters' },
-      kind: { type: 'string', required: true, description: `One of ${IMPRESSION_KINDS.join(', ')}` },
-      confidence: { type: 'number', description: 'How sure you are, from 0 to 1; defaults to 0.6' },
+      text: { type: 'string', required: true, description: 'One printable line, at most 240 characters.' },
+      kind: { type: 'string', required: true, enum: [...IMPRESSION_KINDS], description: `One of ${IMPRESSION_KINDS.join(', ')}.` },
+      confidence: { type: 'number', description: 'How sure you are, from 0 to 1; defaults to 0.6.' },
       share: {
         type: 'string',
-        description: `local (default) keeps it on this platform; cross shares only ${SHAREABLE} across platforms`,
+        enum: ['local', 'cross'],
+        description: `local (default) keeps it on this platform; cross shares only ${SHAREABLE} across platforms.`,
       },
-      about: { type: 'string', description: 'Write "group" to note something about this group instead of its sender' },
+      about: { type: 'string', enum: ['group'], description: 'Write "group" to note this group instead of its sender.' },
     },
     output,
     async execute(
@@ -148,22 +157,26 @@ export function createImpressionPut(ports: ImpressionPorts) {
     ): Promise<string> {
       const turn = ports.turnOf(exec?.agent?.id)
       if (turn === undefined) throw new Error(NO_TURN)
-      if (turn.kind === 'p2p') return JSON.stringify(fail('unsupported', P2P))
+      if (turn.kind === 'p2p') return JSON.stringify(fail('unsupported', P2P_IMPRESSION))
       const resolved = resolveSubject(turn, args.about)
       if (!resolved.ok) return JSON.stringify(resolved)
       const target = resolved.subject
       const problem = textProblem(args.text)
       if (problem !== undefined) return JSON.stringify(fail('unsupported_argument', problem))
       const kind = kindOf(args.kind)
-      if (kind === undefined) return JSON.stringify(fail('unsupported_argument', `kind must be one of ${IMPRESSION_KINDS.join(', ')}`))
+      if (kind === undefined) {
+        return JSON.stringify(fail('unsupported_argument', `kind must be one of ${IMPRESSION_KINDS.join(', ')}.`))
+      }
       const confidence = confidenceOf(args.confidence)
-      if (confidence === undefined) return JSON.stringify(fail('unsupported_argument', 'confidence must be a number between 0 and 1'))
+      if (confidence === undefined) {
+        return JSON.stringify(fail('unsupported_argument', 'confidence must be a number between 0 and 1.'))
+      }
       const share = args.share ?? 'local'
       if (share !== 'local' && share !== 'cross') {
-        return JSON.stringify(fail('unsupported_argument', 'share must be "local" or "cross"'))
+        return JSON.stringify(fail('unsupported_argument', 'share must be "local" or "cross".'))
       }
       if (share === 'cross' && !(SHAREABLE_KINDS as readonly string[]).includes(kind)) {
-        return JSON.stringify(fail('unsupported_argument', `share "cross" is only for ${SHAREABLE}`))
+        return JSON.stringify(fail('unsupported_argument', `share "cross" is only for ${SHAREABLE}.`))
       }
       const store = storeOf(ports, turn)
       if ('ok' in store) return JSON.stringify(store)
@@ -204,11 +217,11 @@ export function createImpressionGet(ports: ImpressionPorts) {
   return defineTool({
     name: 'impression_get',
     description:
-      'Read what this bot noted about the person this turn answers, or with about "group" about this group, in one partition.',
+      'Read what this bot noted about the person this channel turn answers, or with about "group" about this group, in one partition. Only inside a channel turn; a peer-to-peer turn has no impression partition.',
     parameters: {
-      scope: { type: 'string', required: true, description: 'One of c2c, group, cross' },
-      about: { type: 'string', description: 'Read the group archive instead of the sender' },
-      limit: { type: 'number', description: `How many records to return, at most ${IMPRESSION_GET_MAX}` },
+      scope: { type: 'string', required: true, enum: ['c2c', 'group', 'cross'], description: 'One of c2c, group, cross.' },
+      about: { type: 'string', enum: ['group'], description: 'Read the group archive instead of the sender.' },
+      limit: { type: 'number', description: `How many records to return, at most ${IMPRESSION_GET_MAX}.` },
     },
     output,
     async execute(
@@ -217,13 +230,13 @@ export function createImpressionGet(ports: ImpressionPorts) {
     ): Promise<string> {
       const turn = ports.turnOf(exec?.agent?.id)
       if (turn === undefined) throw new Error(NO_TURN)
-      if (turn.kind === 'p2p') return JSON.stringify({ ok: true, records: [] })
+      if (turn.kind === 'p2p') return JSON.stringify(fail('unsupported', P2P_IMPRESSION))
       const resolved = resolveSubject(turn, args.about)
       if (!resolved.ok) return JSON.stringify(resolved)
       const target = resolved.subject
       const scope = args.scope
       if (scope !== 'c2c' && scope !== 'group' && scope !== 'cross') {
-        return JSON.stringify(fail('unsupported_argument', 'scope must be one of c2c, group, cross'))
+        return JSON.stringify(fail('unsupported_argument', 'scope must be one of c2c, group, cross.'))
       }
       const problem = partitionProblem(turn, target, scope)
       if (problem !== undefined) return JSON.stringify(fail('unsupported', problem))
@@ -262,11 +275,11 @@ export function createImpressionForget(ports: ImpressionPorts) {
   return defineTool({
     name: 'impression_forget',
     description:
-      'Forget one impression by id, or with all: true everything about the person this turn answers or, with about "group", about this group. Its evidence goes with it.',
+      'Forget one impression by id, or with all: true everything about the person this channel turn answers or, with about "group", about this group. Its evidence goes with it. Give exactly one of id or all. Only inside a channel turn; a peer-to-peer turn has no impression partition.',
     parameters: {
-      id: { type: 'string', description: 'The id impression_get returned' },
-      about: { type: 'string', description: 'Forget about this group instead of its sender' },
-      all: { type: 'boolean', description: 'Forget every record about this subject' },
+      id: { type: 'string', description: 'The id impression_get returned.' },
+      about: { type: 'string', enum: ['group'], description: 'Forget about this group instead of its sender.' },
+      all: { type: 'boolean', description: 'Forget every record about this subject.' },
     },
     output,
     async execute(
@@ -275,9 +288,9 @@ export function createImpressionForget(ports: ImpressionPorts) {
     ): Promise<string> {
       const turn = ports.turnOf(exec?.agent?.id)
       if (turn === undefined) throw new Error(NO_TURN)
-      if (turn.kind === 'p2p') return JSON.stringify(fail('unsupported', P2P))
-      if (typeof args.id !== 'string' && args.all !== true) {
-        return JSON.stringify(fail('unsupported_argument', 'give an id, or all: true'))
+      if (turn.kind === 'p2p') return JSON.stringify(fail('unsupported', P2P_IMPRESSION))
+      if ((typeof args.id !== 'string') === (args.all !== true)) {
+        return JSON.stringify(fail('unsupported_argument', 'Give exactly one of id or all: true.'))
       }
       const resolved = resolveSubject(turn, args.about)
       if (!resolved.ok) return JSON.stringify(resolved)
@@ -295,7 +308,9 @@ export function createImpressionForget(ports: ImpressionPorts) {
         return kept
       })
       if (!written.ok) return JSON.stringify(written)
-      if (removed === 0) return JSON.stringify(fail('not_found', 'no impression with that id under this subject'))
+      if (removed === 0) {
+        return JSON.stringify(fail('not_found', 'No impression with that id under this subject; use impression_get to list ids.'))
+      }
       return JSON.stringify({ ok: true, removed })
     },
   })

@@ -2,9 +2,14 @@ import { defineTool } from '@deepseek-ai/dsh-tools'
 import type { CapabilitySet } from './adapter-status.js'
 import type { HistoryInput, HistoryResult } from './contract.js'
 import { handleProblem } from './event-build.js'
+import { HANDLE_MAX } from './event-types.js'
 import type { MediaOwner, MediaType } from './event-types.js'
 import type { PushCode, PushRequest, PushResult, PushRouter } from './push-tool.js'
 import { safeUrl } from './safe-url.js'
+import { CHANNEL_PARAM, READ_CHANNEL_PARAM, TARGET_PARAM } from './tool-errors.js'
+
+/** Longest media address a call may hand the transport. */
+export const MEDIA_URL_MAX = 2048
 
 /** A tool that needs a capability answers this instead of pretending the channel can carry it. */
 export const UNSUPPORTED_CAPABILITY = 'unsupported_capability'
@@ -60,13 +65,22 @@ export class CapabilityGate {
     const channel = addressed.channel.channel
     const capability = this.#capabilities(channel)?.image
     if (capability?.out !== true) {
-      return fail(UNSUPPORTED_CAPABILITY, `channel "${channel}" cannot send images: capabilities.image.out is false`)
+      return fail(
+        UNSUPPORTED_CAPABILITY,
+        `Channel "${channel}" cannot send images: images are not enabled (capabilities.image.out is false). Put the image link in a text message instead.`,
+      )
     }
     if (capability.fromUrl !== true) {
-      return fail(UNSUPPORTED_CAPABILITY, `channel "${channel}" cannot send images: capabilities.image.fromUrl is false`)
+      return fail(
+        UNSUPPORTED_CAPABILITY,
+        `Channel "${channel}" cannot take an image from a url (capabilities.image.fromUrl is false). Put the image link in a text message instead.`,
+      )
     }
     if (this.#push === undefined) {
-      return fail(UNSUPPORTED_CAPABILITY, `channel "${channel}" has no sender wired in this build`)
+      return fail(
+        UNSUPPORTED_CAPABILITY,
+        `Channel "${channel}" has no image sender in this build. Put the image link in a text message instead.`,
+      )
     }
     const sent = await this.#push(
       {
@@ -94,23 +108,18 @@ export class CapabilityGate {
     sessionId: string | undefined,
   ): Promise<CapabilityFailure | { ok: true; messageId: string }> {
     if ((request.url === undefined) === (request.handle === undefined)) {
-      return fail('unsupported_argument', 'send_file takes exactly one of url or handle')
+      return fail('unsupported_argument', 'send_file takes exactly one of url or handle; give one, not both and not neither.')
     }
     const nameProblem = fileNameProblem(request.name)
     if (nameProblem !== undefined) return fail('unsupported_argument', nameProblem)
     let url: string | undefined
     if (request.url !== undefined) {
       url = safeUrl(request.url, MEDIA_URL_MAX)
-      if (url === undefined) {
-        return fail(
-          'unsupported_argument',
-          `url must be an http(s) address of at most ${MEDIA_URL_MAX} characters, without credentials`,
-        )
-      }
+      if (url === undefined) return fail('unsupported_argument', URL_PROBLEM)
     }
     if (request.handle !== undefined) {
       const problem = handleArgumentProblem(request.handle)
-      if (problem !== undefined) return fail('unsupported_argument', `handle must be one printable token: ${problem}`)
+      if (problem !== undefined) return fail('unsupported_argument', problem)
     }
     const addressed = this.#router.resolve(request, sessionId)
     if ('ok' in addressed) return addressed
@@ -119,7 +128,7 @@ export class CapabilityGate {
     if (capability?.out !== true) {
       return fail(
         UNSUPPORTED_CAPABILITY,
-        `channel "${channel}" cannot send files: capabilities.file.out is false; put a link in a text message instead`,
+        `Channel "${channel}" cannot send files: files are not enabled (capabilities.file.out is false). Put a link in a text message instead.`,
       )
     }
     let owner: MediaOwner | undefined
@@ -127,36 +136,42 @@ export class CapabilityGate {
       if (capability.fromUrl !== true) {
         return fail(
           UNSUPPORTED_CAPABILITY,
-          `channel "${channel}" cannot send files from a url: capabilities.file.fromUrl is false; send a handle this instance received, or set transport.fileFromUrl`,
+          `Channel "${channel}" cannot take a file from a url (capabilities.file.fromUrl is false). Send a handle this instance received, or set transport.fileFromUrl.`,
         )
       }
     } else {
       if (capability.fromHandle !== true) {
         return fail(
           UNSUPPORTED_CAPABILITY,
-          `channel "${channel}" cannot send files from a handle: capabilities.file.fromHandle is false; send a url instead`,
+          `Channel "${channel}" cannot take a file from a handle (capabilities.file.fromHandle is false). Send a url instead.`,
         )
       }
       const from = this.#router.sourceOf(sessionId)
       if (from === undefined) {
         return fail(
           'unsupported_argument',
-          `a handle can only be sent back from the turn that received it: this call is not in a channel turn, so give channel and target explicitly and send a url instead`,
+          'A file handle can only be sent back in the turn that received it; this turn is not a channel turn. Send a url instead, or send the handle in the turn that carried it.',
         )
       }
       if (from !== channel) {
         return fail(
           'unsupported_argument',
-          `a handle can only be sent back to the channel that received it: this turn came from "${from}", not "${channel}"`,
+          `A file handle can only be sent back to the channel that received it: this turn came from "${from}", not "${channel}".`,
         )
       }
       owner = this.#ownerOf?.(channel)
       if (owner === undefined) {
-        return fail(UNSUPPORTED_CAPABILITY, `channel "${channel}" cannot name the instance that issued this handle`)
+        return fail(
+          UNSUPPORTED_CAPABILITY,
+          `Channel "${channel}" cannot name the instance that issued this handle. Send a url instead.`,
+        )
       }
     }
     if (this.#push === undefined) {
-      return fail(UNSUPPORTED_CAPABILITY, `channel "${channel}" has no sender wired in this build`)
+      return fail(
+        UNSUPPORTED_CAPABILITY,
+        `Channel "${channel}" has no file sender in this build. Put a link in a text message instead.`,
+      )
     }
     const media = url !== undefined
       ? [{ type: 'file' as const, url, handle: null, name: request.name }]
@@ -186,21 +201,16 @@ export class CapabilityGate {
     sessionId: string | undefined,
   ): Promise<CapabilityFailure | { ok: true; messageId: string }> {
     if ((request.url === undefined) === (request.handle === undefined)) {
-      return fail('unsupported_argument', 'send_voice takes exactly one of url or handle')
+      return fail('unsupported_argument', 'send_voice takes exactly one of url or handle; give one, not both and not neither.')
     }
     let url: string | undefined
     if (request.url !== undefined) {
       url = safeUrl(request.url, MEDIA_URL_MAX)
-      if (url === undefined) {
-        return fail(
-          'unsupported_argument',
-          `url must be an http(s) address of at most ${MEDIA_URL_MAX} characters, without credentials`,
-        )
-      }
+      if (url === undefined) return fail('unsupported_argument', URL_PROBLEM)
     }
     if (request.handle !== undefined) {
       const problem = handleArgumentProblem(request.handle)
-      if (problem !== undefined) return fail('unsupported_argument', `handle must be one printable token: ${problem}`)
+      if (problem !== undefined) return fail('unsupported_argument', problem)
     }
     const addressed = this.#router.resolve(request, sessionId)
     if ('ok' in addressed) return addressed
@@ -209,39 +219,42 @@ export class CapabilityGate {
     if (capability?.out !== true) {
       return fail(
         UNSUPPORTED_CAPABILITY,
-        `channel "${channel}" cannot send voice: capabilities.voice.out is false; put the words in a text message instead`,
+        `Channel "${channel}" cannot send voice: voice is not enabled (capabilities.voice.out is false). Put the words in a text message instead.`,
       )
     }
     if (request.url !== undefined) {
       if (capability.fromUrl !== true) {
         return fail(
           UNSUPPORTED_CAPABILITY,
-          `channel "${channel}" cannot send voice: capabilities.voice.fromUrl is false; put a link in a text message instead`,
+          `Channel "${channel}" cannot take voice from a url (capabilities.voice.fromUrl is false). Send a handle this instance received instead.`,
         )
       }
     } else {
       if (capability.fromHandle !== true) {
         return fail(
           UNSUPPORTED_CAPABILITY,
-          `channel "${channel}" cannot send voice: capabilities.voice.fromHandle is false; send a url instead`,
+          `Channel "${channel}" cannot take voice from a handle (capabilities.voice.fromHandle is false). Send a url instead.`,
         )
       }
       const from = this.#router.sourceOf(sessionId)
       if (from === undefined) {
         return fail(
           'unsupported_argument',
-          `a handle can only be sent back from the turn that received it: this call is not in a channel turn, so give channel and target explicitly and send a url instead`,
+          'A voice handle can only be sent back in the turn that received it; this turn is not a channel turn. Send a url instead, or send the handle in the turn that carried it.',
         )
       }
       if (from !== channel) {
         return fail(
           'unsupported_argument',
-          `a handle can only be sent back to the channel that received it: this turn came from "${from}", not "${channel}"`,
+          `A voice handle can only be sent back to the channel that received it: this turn came from "${from}", not "${channel}".`,
         )
       }
     }
     if (this.#push === undefined) {
-      return fail(UNSUPPORTED_CAPABILITY, `channel "${channel}" has no sender wired in this build`)
+      return fail(
+        UNSUPPORTED_CAPABILITY,
+        `Channel "${channel}" has no voice sender in this build. Send a url in a text message instead.`,
+      )
     }
     const media = url !== undefined
       ? [{ type: 'voice' as const, url, handle: null }]
@@ -252,7 +265,10 @@ export class CapabilityGate {
             : [{ type: 'voice' as const, url: null, handle: request.handle as string, owner }]
         })()
     if (media === undefined) {
-      return fail(UNSUPPORTED_CAPABILITY, `channel "${channel}" cannot name the instance that issued this handle`)
+      return fail(
+        UNSUPPORTED_CAPABILITY,
+        `Channel "${channel}" cannot name the instance that issued this handle. Send a url instead.`,
+      )
     }
     const sent = await this.#push(
       {
@@ -283,11 +299,14 @@ export class CapabilityGate {
     if (history?.group !== true && history?.private !== true) {
       return fail(
         UNSUPPORTED_CAPABILITY,
-        `channel "${channel}" cannot read history: capabilities.history.group and .private are both false`,
+        `Channel "${channel}" cannot page history: neither group nor private history is enabled (capabilities.history.group and .private are both false). Do not ask this channel for history.`,
       )
     }
     if (this.#history === undefined) {
-      return fail(UNSUPPORTED_CAPABILITY, `channel "${channel}" has no history reader wired in this build`)
+      return fail(
+        UNSUPPORTED_CAPABILITY,
+        `Channel "${channel}" has no history reader in this build. Do not ask it for history.`,
+      )
     }
     return this.#history(channel, {
       target,
@@ -358,36 +377,35 @@ export class CapabilityGate {
   }
 }
 
-const ADDRESS_NOTE = 'Address on that channel, as the channel names it'
+const URL_PROBLEM = `url must be an http(s) address of at most ${MEDIA_URL_MAX} characters, without credentials.`
+const HANDLE_PROBLEM = `handle must be a printable token of at most ${HANDLE_MAX} characters, without whitespace, "]", or "=".`
+const NAME_PROBLEM = 'name must be a non-empty file name of at most 128 characters without control characters.'
 
 function urlProblem(url: unknown): string | undefined {
-  if (typeof url !== 'string' || url.trim().length === 0) return 'url must be a non-empty string'
+  if (typeof url !== 'string' || url.trim().length === 0) return 'url must be a non-empty string.'
   if (!/^https?:\/\//i.test(url.trim())) {
-    return `url must be an http(s) address the channel can fetch, not "${url.trim()}": a transport cannot read a local path`
+    return `url must be an http(s) address the channel can fetch, not "${url.trim()}". A transport cannot read a local path.`
   }
   return undefined
 }
 
 
-/** A file name the receiver sees: one to 128 code points, no control characters. */
 function fileNameProblem(name: unknown): string | undefined {
-  if (typeof name !== 'string' || name.trim().length === 0) return 'name must be a non-empty file name'
+  if (typeof name !== 'string' || name.trim().length === 0) return NAME_PROBLEM
   const points = Array.from(name)
-  if (points.length > 128) return 'name must be at most 128 characters'
+  if (points.length > 128) return NAME_PROBLEM
   for (const char of points) {
     const code = char.codePointAt(0) ?? 0
-    if (code <= 0x1f || code === 0x7f) return 'name must not contain control characters'
+    if (code <= 0x1f || code === 0x7f) return NAME_PROBLEM
   }
   return undefined
 }
 
-/** A handle argument: the wire token rules, plus the separators a media line would eat. */
 function handleArgumentProblem(handle: unknown): string | undefined {
-  if (typeof handle !== 'string') return 'handle must be a string'
-  const problem = handleProblem(handle)
-  if (problem !== undefined) return problem
+  if (typeof handle !== 'string') return HANDLE_PROBLEM
+  if (handleProblem(handle) !== undefined) return HANDLE_PROBLEM
   for (const char of handle) {
-    if (char === ']' || char === '=') return 'handle must not contain "]" or "="'
+    if (char === ']' || char === '=') return HANDLE_PROBLEM
   }
   return undefined
 }
@@ -397,13 +415,13 @@ export function createSendImage(gate: CapabilityGate) {
   return defineTool({
     name: 'send_image',
     description:
-      'Send an image from an http(s) url to an address on one channel. A caption rides the same text field a message uses.',
+      'Send an image from an http(s) url to an address on one channel. A caption rides the same text field a message uses. This build takes the image from a url only; a handle from a turn is not a source for send_image yet.',
     parameters: {
-      url: { type: 'string', required: true, description: 'An http(s) address the channel fetches; a local path is not readable by a transport' },
-      caption: { type: 'string', description: 'One optional line to send beside the image' },
-      channel: { type: 'string', description: 'Adapter instance to send through, e.g. p2p:orca. Omit to use the channel that last messaged this session' },
-      target: { type: 'string', description: ADDRESS_NOTE },
-      idempotencyKey: { type: 'string', description: 'Repeat this call safely within ten minutes; only a delivered send holds the key' },
+      url: { type: 'string', required: true, description: 'An http(s) address the channel fetches; a local path is not readable by a transport.' },
+      caption: { type: 'string', description: 'One optional line to send beside the image.' },
+      channel: { type: 'string', description: CHANNEL_PARAM },
+      target: { type: 'string', description: TARGET_PARAM },
+      idempotencyKey: { type: 'string', description: 'Repeat this call safely within ten minutes; only a delivered send holds the key.' },
     },
     output: {
       schema: { type: 'string' as const },
@@ -420,9 +438,6 @@ export function createSendImage(gate: CapabilityGate) {
   })
 }
 
-/** Longest media address a call may hand the transport. */
-export const MEDIA_URL_MAX = 2048
-
 /** Sends a voice message from an http(s) url, or from a handle this instance received. */
 export function createSendVoice(gate: CapabilityGate) {
   return defineTool({
@@ -430,11 +445,11 @@ export function createSendVoice(gate: CapabilityGate) {
     description:
       'Send a voice message to an address on one channel, from an http(s) url or from a handle this instance received. A local path is not readable by a transport.',
     parameters: {
-      url: { type: 'string', description: 'An http(s) address the channel fetches; give exactly one of url or handle' },
-      handle: { type: 'string', description: 'A handle this instance received, printed beside the voice in the turn; give exactly one of url or handle' },
-      channel: { type: 'string', description: 'Adapter instance to send through, e.g. onebot:main. Omit only while answering a channel message; any other turn must name channel and target explicitly' },
-      target: { type: 'string', description: `${ADDRESS_NOTE}; omit only together with channel while answering a channel message` },
-      idempotencyKey: { type: 'string', description: 'Repeat this call safely within ten minutes; only a delivered send holds the key' },
+      url: { type: 'string', description: 'An http(s) address the channel fetches; give exactly one of url or handle.' },
+      handle: { type: 'string', description: 'A handle this instance received, printed beside the voice in the turn; give exactly one of url or handle.' },
+      channel: { type: 'string', description: CHANNEL_PARAM },
+      target: { type: 'string', description: TARGET_PARAM },
+      idempotencyKey: { type: 'string', description: 'Repeat this call safely within ten minutes; only a delivered send holds the key.' },
     },
     output: {
       schema: { type: 'string' as const },
@@ -456,12 +471,12 @@ export function createSendFile(gate: CapabilityGate) {
     description:
       'Send a file to an address on one channel, from an http(s) url or from a handle this instance received; the receiver sees it under `name`. A local path is not readable by a transport.',
     parameters: {
-      url: { type: 'string', description: 'An http(s) address the channel fetches; give exactly one of url or handle' },
-      handle: { type: 'string', description: 'A handle this instance received, printed beside the file in the turn; give exactly one of url or handle' },
-      name: { type: 'string', required: true, description: 'The file name the receiver sees, 1 to 128 characters' },
-      channel: { type: 'string', description: 'Adapter instance to send through, e.g. onebot:main. Omit only while answering a channel message; any other turn must name channel and target explicitly' },
-      target: { type: 'string', description: `${ADDRESS_NOTE}; omit only together with channel while answering a channel message` },
-      idempotencyKey: { type: 'string', description: 'Repeat this call safely within ten minutes; only a delivered send holds the key' },
+      url: { type: 'string', description: 'An http(s) address the channel fetches; give exactly one of url or handle.' },
+      handle: { type: 'string', description: 'A handle this instance received, printed beside the file in the turn; give exactly one of url or handle.' },
+      name: { type: 'string', required: true, description: 'The file name the receiver sees, 1 to 128 characters.' },
+      channel: { type: 'string', description: CHANNEL_PARAM },
+      target: { type: 'string', description: TARGET_PARAM },
+      idempotencyKey: { type: 'string', description: 'Repeat this call safely within ten minutes; only a delivered send holds the key.' },
     },
     output: {
       schema: { type: 'string' as const },
@@ -483,7 +498,7 @@ export const HISTORY_LIMIT_MAX = 200
 function historyLimit(value: number | undefined): { ok: true; limit: number } | { ok: false; reason: string } {
   if (value === undefined) return { ok: true, limit: DEFAULT_HISTORY_LIMIT }
   if (!Number.isInteger(value) || value < 1 || value > HISTORY_LIMIT_MAX) {
-    return { ok: false, reason: `limit must be a whole number between 1 and ${HISTORY_LIMIT_MAX}: ${String(value)}` }
+    return { ok: false, reason: `limit must be a whole number between 1 and ${HISTORY_LIMIT_MAX}.` }
   }
   return { ok: true, limit: value }
 }
@@ -493,12 +508,12 @@ export function createReadHistory(gate: CapabilityGate) {
   return defineTool({
     name: 'read_history',
     description:
-      'Read earlier messages from an address on one channel, newest page first. The answer names the cursor to ask for the page before it.',
+      'Read earlier messages from an address on one channel, newest page first. The answer names the cursor to ask for the page before it. This channel must be able to page history; otherwise the call explains why.',
     parameters: {
-      channel: { type: 'string', description: 'Adapter instance to read through, e.g. onebot:main. Omit to use the channel that last messaged this session' },
-      target: { type: 'string', description: ADDRESS_NOTE },
-      limit: { type: 'number', description: `How many messages this page asks for; a whole number between 1 and ${HISTORY_LIMIT_MAX}, default ${DEFAULT_HISTORY_LIMIT}` },
-      before: { type: 'string', description: 'The cursor the previous page answered with; omit for the newest page' },
+      channel: { type: 'string', description: READ_CHANNEL_PARAM },
+      target: { type: 'string', description: TARGET_PARAM },
+      limit: { type: 'number', description: `How many messages this page asks for; a whole number between 1 and ${HISTORY_LIMIT_MAX}, default ${DEFAULT_HISTORY_LIMIT}.` },
+      before: { type: 'string', description: 'The cursor the previous page answered with; omit for the newest page.' },
     },
     output: {
       schema: { type: 'string' as const },

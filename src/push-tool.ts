@@ -1,5 +1,6 @@
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import type { OutboundMedia, SendFailureCode, SendResult } from './contract.js'
+import { CHANNEL_PARAM, TARGET_PARAM } from './tool-errors.js'
 
 export const PUSH_WINDOW_MS = 10 * 60 * 1000
 
@@ -138,27 +139,44 @@ export class PushRouter {
     const source = this.#source(sessionId)
     let channel: PushChannel | undefined
     if (request.channel === undefined) {
-      if (source === undefined) return fail('no_source', false, 'no peer has messaged this session, so name a channel')
+      if (source === undefined) {
+        return fail('no_source', false, 'This turn has no channel source, so name channel and target explicitly.')
+      }
       channel = this.#channels.find((candidate) => candidate.channel === source.channel)
-      if (channel === undefined) return fail('unknown_channel', false, `channel "${source.channel}" is no longer configured`)
+      if (channel === undefined) {
+        const known = this.#channels.map((candidate) => candidate.channel).join(', ')
+        return fail(
+          'unknown_channel',
+          false,
+          `Channel "${source.channel}" is not configured for this bot. Known channels: ${known}; name one of them.`,
+        )
+      }
     } else {
       channel = this.#channels.find((candidate) => candidate.channel === request.channel)
       if (channel === undefined) {
         const known = this.#channels.map((candidate) => candidate.channel).join(', ')
-        return fail('unknown_channel', false, `channel "${request.channel}" is not this bot's; known: ${known}`)
+        return fail(
+          'unknown_channel',
+          false,
+          `Channel "${request.channel}" is not configured for this bot. Known channels: ${known}; name one of them.`,
+        )
       }
     }
     const inherited = source !== undefined && source.channel === channel.channel ? source : undefined
     const target = request.target ?? inherited?.replyTarget
     if (target === undefined) {
-      return fail('no_target', false, `channel "${channel.channel}" has no address to inherit; name a target`)
+      return fail(
+        'no_target',
+        false,
+        `Channel "${channel.channel}" has no address to inherit; name a target.`,
+      )
     }
     const problem = this.#checkTarget(channel.channel, target)
     if (problem !== undefined) {
       return fail(
         'unknown_target',
         false,
-        `channel "${channel.channel}" cannot address "${target}": ${problem}; ${this.#describeTargets(channel.channel)}`,
+        `Channel "${channel.channel}" cannot address "${target}": ${problem}. Addresses: ${this.#describeTargets(channel.channel)}; name one of them.`,
       )
     }
     return {
@@ -211,12 +229,12 @@ export class PushRouter {
 export function createSendText(router: PushRouter) {
   return defineTool({
     name: 'send_text',
-    description: `Send a text message over one channel. ${router.describe()} Without a channel the one that last messaged this session is used; a target names an address on that channel, as its describeTargets lists it.`,
+    description: `Send a text message over one channel. ${router.describe()} Inside a turn started by a channel message, omit channel and target to answer there. Any other turn must name both; otherwise the call fails with no_source or no_target.`,
     parameters: {
-      text: { type: 'string', required: true, description: 'The message body to deliver' },
-      channel: { type: 'string', description: 'Adapter instance to send through, e.g. p2p:orca. Omit to answer where the last message came from' },
-      target: { type: 'string', description: 'Address on that channel, as the channel names it' },
-      idempotencyKey: { type: 'string', description: 'Repeat this call safely within ten minutes; only a delivered push holds the key' },
+      text: { type: 'string', required: true, description: 'The message body to deliver.' },
+      channel: { type: 'string', description: CHANNEL_PARAM },
+      target: { type: 'string', description: TARGET_PARAM },
+      idempotencyKey: { type: 'string', description: 'Repeat this call safely within ten minutes; only a delivered push holds the key.' },
     },
     output: {
       schema: { type: 'string' as const },

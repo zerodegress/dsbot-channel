@@ -9,11 +9,10 @@ import { registryPlugin } from '../src/registry-plugin.js'
 import { NO_MEDIA, buildListenerHealth, buildStatus } from '../src/adapter-status.js'
 import type { AdapterPorts, ChannelAdapter, InboundMessage, SendInput } from '../src/contract.js'
 import { staticCredentials } from '../src/adapters/p2p/p2p-secrets.js'
+import { NO_TURN } from '../src/tool-errors.js'
 
 const REF = '{{SECRET_turn_scope}}'
 const credentials = staticCredentials({ [REF]: 'shared-value' })
-const NO_TURN = 'this tool is only available while answering a message'
-
 function message(eventKey: string): InboundMessage {
   return {
     eventKey,
