@@ -52,6 +52,76 @@ importers:
         specifier: ~5.0.5
         version: 5.0.5(@types/node@22.20.5)(vite@8.3.5(@types/node@22.20.5))
 
+  packages/core:
+    devDependencies:
+      '@types/node':
+        specifier: ~22.20.5
+        version: 22.20.5
+      typescript:
+        specifier: ~5.9.3
+        version: 5.9.3
+
+  packages/mail:
+    dependencies:
+      '@dsbot-channel/core':
+        specifier: workspace:^
+        version: link:../core
+      imapflow:
+        specifier: 2.10.2
+        version: 2.10.2
+      nodemailer:
+        specifier: 10.3.1
+        version: 10.3.1
+    devDependencies:
+      '@types/node':
+        specifier: ~22.20.5
+        version: 22.20.5
+      typescript:
+        specifier: ~5.9.3
+        version: 5.9.3
+
+  packages/onebot:
+    dependencies:
+      '@dsbot-channel/core':
+        specifier: workspace:^
+        version: link:../core
+      ws:
+        specifier: ^8.18.0
+        version: 8.22.1
+    devDependencies:
+      '@types/node':
+        specifier: ~22.20.5
+        version: 22.20.5
+      typescript:
+        specifier: ~5.9.3
+        version: 5.9.3
+
+  packages/p2p:
+    dependencies:
+      '@dsbot-channel/core':
+        specifier: workspace:^
+        version: link:../core
+    devDependencies:
+      '@types/node':
+        specifier: ~22.20.5
+        version: 22.20.5
+      typescript:
+        specifier: ~5.9.3
+        version: 5.9.3
+
+  packages/webhook:
+    dependencies:
+      '@dsbot-channel/core':
+        specifier: workspace:^
+        version: link:../core
+    devDependencies:
+      '@types/node':
+        specifier: ~22.20.5
+        version: 22.20.5
+      typescript:
+        specifier: ~5.9.3
+        version: 5.9.3
+
 packages:
 
   '@cacheable/memory@2.2.0':
