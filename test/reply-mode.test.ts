@@ -13,6 +13,7 @@ import type {
   SendResult,
 } from '../src/contract.js'
 import { staticCredentials } from '../src/adapters/p2p/p2p-secrets.js'
+import { waitFor } from './wait.js'
 
 const REF = '{{SECRET_reply}}'
 const credentials = staticCredentials({ [REF]: 'shared-value' })
@@ -162,6 +163,12 @@ async function mount(
 
 const wait = (ms = 20): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
+type TurnReader = { snapshot(): { recent: { outcome: string }[]; dropped: number; replied: number; empty: number } }
+
+function turnsOf(ctx: Context): TurnReader {
+  return ctx.get('dsbot-channel.turns') as TurnReader
+}
+
 describe('a rule keyed by the peer name on the wire', () => {
   test('matches the name the event carries, not this adapter', async () => {
     queue = [message('e-name-1', 'hello', 'peer-x')]
@@ -169,9 +176,8 @@ describe('a rule keyed by the peer name on the wire', () => {
     outbound = []
     const ctx = await mount({ rules: [{ when: { source: { instance: 'peer-x' } }, mode: 'tool' }] })
 
-    await wait()
-    const turns = ctx.get('dsbot-channel.turns') as { snapshot(): { dropped: number; replied: number } }
-    expect(turns.snapshot()).toMatchObject({ dropped: 1, replied: 0 })
+    await waitFor(() => turnsOf(ctx).snapshot().recent.some((one) => one.outcome === 'dropped'), 'the turn to be dropped')
+    expect(turnsOf(ctx).snapshot()).toMatchObject({ dropped: 1, replied: 0 })
     expect(outbound).toHaveLength(0)
   })
 
@@ -181,9 +187,8 @@ describe('a rule keyed by the peer name on the wire', () => {
     outbound = []
     const ctx = await mount({ rules: [{ when: { source: { instance: 'self' } }, mode: 'tool' }] })
 
-    await wait()
-    const turns = ctx.get('dsbot-channel.turns') as { snapshot(): { dropped: number; replied: number } }
-    expect(turns.snapshot()).toMatchObject({ dropped: 0, replied: 1 })
+    await waitFor(() => turnsOf(ctx).snapshot().recent.some((one) => one.outcome === 'replied'), 'the turn to reply')
+    expect(turnsOf(ctx).snapshot()).toMatchObject({ dropped: 0, replied: 1 })
     expect(outbound).toHaveLength(1)
   })
 })
@@ -196,7 +201,7 @@ describe('the top level supplies defaults an adapter can replace', () => {
     await mount({ default: 'auto' })
 
     expect(verdicts).toEqual([{ ok: true }])
-    await wait()
+    await waitFor(() => outbound.length === 1, 'the answer to be sent')
     expect(outbound).toHaveLength(1)
   })
 
@@ -207,7 +212,7 @@ describe('the top level supplies defaults an adapter can replace', () => {
     await mount({ default: 'tool' }, { adapter: { reply: { byScope: { p2p: 'auto' } } } })
 
     expect(verdicts).toEqual([{ ok: true }])
-    await wait()
+    await waitFor(() => outbound.length === 1, 'the answer to be sent')
     expect(outbound).toHaveLength(1)
   })
 
@@ -241,7 +246,7 @@ describe('the turn block follows the same per-key rule', () => {
     prompted.length = 0
     await mount({ default: 'auto' }, { turn: { coalesceMs: 1_000 }, adapter: { turn: { coalesceMs: 0 } } })
 
-    await wait(40)
+    await waitFor(() => prompted.length === 1, 'the turn to prompt', 500)
     expect(prompted).toHaveLength(1)
     await wait(30)
   })
@@ -273,9 +278,8 @@ describe('a session that must answer with a tool', () => {
     const ctx = await mount({ default: 'tool' })
 
     expect(verdicts).toEqual([{ ok: true }])
-    await wait()
-    const turns = ctx.get('dsbot-channel.turns') as { snapshot(): { dropped: number; replied: number; empty: number } }
-    expect(turns.snapshot()).toMatchObject({ dropped: 1, replied: 0, empty: 0 })
+    await waitFor(() => turnsOf(ctx).snapshot().recent.some((one) => one.outcome === 'dropped'), 'the turn to be dropped')
+    expect(turnsOf(ctx).snapshot()).toMatchObject({ dropped: 1, replied: 0, empty: 0 })
     expect(outbound).toHaveLength(0)
   })
 
@@ -285,7 +289,7 @@ describe('a session that must answer with a tool', () => {
     outbound = []
     await mount({ default: 'auto' })
 
-    await wait()
+    await waitFor(() => outbound.length === 1, 'the answer to be sent')
     expect(outbound).toHaveLength(1)
     expect(outbound[0]?.body).toBe('a plain answer')
   })
@@ -305,7 +309,7 @@ describe('what a tool-mode turn is told', () => {
     verdicts = []
     prompted.length = 0
     await mount({ rules: [{ when: { body: { text: { words: ['hello'] } } }, mode: 'tool' }] })
-    await wait()
+    await waitFor(() => prompted.length === 2, 'both turns to prompt')
 
     expect(verdicts).toEqual([{ ok: true }, { ok: true }])
     expect(prompted[0]).toMatch(/^\[x-demo\] peer guidance\n\[tool-mode\] .+\n\n\[x-demo:inst-a · p2p:inst-a · bot-a \(bot\)\] hello$/)
@@ -320,7 +324,7 @@ describe('what a tool-mode turn is told', () => {
       default: 'auto',
       rules: [{ when: { body: { text: { words: ['use-tool'] } } }, mode: 'tool' }],
     })
-    await wait()
+    await waitFor(() => prompted.length === 2, 'both turns to prompt')
 
     expect(prompted[0]).toBe('[x-demo] peer guidance\n\n[x-demo:inst-a · p2p:inst-a · bot-a (bot)] plain')
     expect(prompted[1]).toMatch(/^\[tool-mode\] .+\n\n\[x-demo:inst-a · p2p:inst-a · bot-a \(bot\)\] use-tool$/)
