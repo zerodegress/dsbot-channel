@@ -198,7 +198,7 @@ describe('peer sessions', () => {
 
     const first = bridge.runTurn({ peer: 'peer-a', requestId: 'evt-1', text: 'one' })
     const second = bridge.runTurn({ peer: 'peer-b', requestId: 'evt-2', text: 'two' })
-    while (started.length === 0) await new Promise((resolve) => setTimeout(resolve, 5))
+    await waitFor(() => started.length > 0, 'the first queued turn to start')
 
     expect(started).toEqual(['evt-1'])
     release()
@@ -342,7 +342,7 @@ describe('peer sessions', () => {
     }
 
     const first = bridge.runTurn({ peer: 'peer-a', requestId: 'evt-1', text: 'one' })
-    while (pending.length === 0) await new Promise((resolve) => setTimeout(resolve, 5))
+    await waitFor(() => pending.length > 0, 'the first turn to reach its prompt')
     const second = bridge.runTurn({ peer: 'peer-a', requestId: 'evt-2', text: 'two' })
     await flush()
 
@@ -351,7 +351,7 @@ describe('peer sessions', () => {
 
     pending[0]?.()
     await expect(first).resolves.toMatchObject({ text: 'reply evt-1' })
-    while (pending.length < 2) await new Promise((resolve) => setTimeout(resolve, 5))
+    await waitFor(() => pending.length >= 2, 'the second turn to reach its prompt')
     expect(controller.prompts).toHaveLength(2)
 
     pending[1]?.()
@@ -367,11 +367,11 @@ describe('peer sessions', () => {
 
     const first = bridge.runTurn({ peer: 'peer-a', requestId: 'evt-1', text: 'one' })
     const second = bridge.runTurn({ peer: 'peer-b', requestId: 'evt-2', text: 'two' })
-    while (pending.length === 0) await new Promise((resolve) => setTimeout(resolve, 5))
+    await waitFor(() => pending.length > 0, 'a turn to reach its prompt')
 
     expect(controller.prompts).toHaveLength(1)
     pending.shift()?.()
-    while (pending.length === 0) await new Promise((resolve) => setTimeout(resolve, 5))
+    await waitFor(() => pending.length > 0, 'the next turn to reach its prompt')
     pending.shift()?.()
     await expect(first).resolves.toMatchObject({ text: 'reply evt-1' })
     await expect(second).resolves.toMatchObject({ text: 'reply evt-2' })
@@ -438,7 +438,7 @@ describe('the model a bridge runs', () => {
 
     const first = bridge.runTurn({ peer: 'peer-a', requestId: 'evt-1', text: 'a' })
     const second = bridge.runTurn({ peer: 'peer-b', requestId: 'evt-2', text: 'b' })
-    while (selects === 0) await new Promise((resolve) => setTimeout(resolve, 5))
+    await waitFor(() => selects > 0, 'the model selection')
     await flush()
 
     expect(selects).toBe(1)
