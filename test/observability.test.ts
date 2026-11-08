@@ -6,6 +6,7 @@ import { registryPlugin } from '../src/registry-plugin.js'
 import { NO_MEDIA, buildListenerHealth, buildStatus } from '../src/adapter-status.js'
 import type { AdapterPorts, ChannelAdapter, InboundMessage, InboundVerdict, SendInput } from '../src/contract.js'
 import { staticCredentials } from '../src/adapters/p2p/p2p-secrets.js'
+import { waitFor } from './wait.js'
 
 const REF = '{{SECRET_obs}}'
 const credentials = staticCredentials({ [REF]: 'shared-value' })
@@ -134,7 +135,13 @@ async function mount(options: { budget?: Record<string, unknown> } = {}): Promis
   return ctx
 }
 
-const wait = (ms = 30): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+type TurnReader = {
+  snapshot(): { recent: { eventKey: string; outcome: string; code?: string }[]; started: number; replied: number }
+}
+
+function turnsOf(ctx: Context): TurnReader {
+  return ctx.get('dsbot-channel.turns') as TurnReader
+}
 
 interface UsageService {
   snapshot(): {
@@ -147,7 +154,7 @@ describe('what a host may read about a running channel', () => {
   test('a budgeted bot reports its limits and the session it spent in', async () => {
     queue = [message('e1')]
     const ctx = await mount({ budget: { capacity: 40 } })
-    await wait()
+    await waitFor(() => turnsOf(ctx).snapshot().recent.some((one) => one.outcome === 'replied'), 'the turn to finish')
 
     const usage = ctx.get('dsbot-channel.usage') as UsageService
     const view = usage.snapshot()
@@ -167,7 +174,7 @@ describe('what a host may read about a running channel', () => {
   test('a finished turn is readable, and the body is not in it', async () => {
     queue = [message('e2', 'a secret sentence')]
     const ctx = await mount()
-    await wait()
+    await waitFor(() => turnsOf(ctx).snapshot().recent.some((one) => one.eventKey === 'e2'), 'the turn record')
 
     const turns = ctx.get('dsbot-channel.turns') as { snapshot(): { recent: Record<string, unknown>[] } }
     const record = turns.snapshot().recent.find((one) => one.eventKey === 'e2')!
@@ -179,7 +186,7 @@ describe('what a host may read about a running channel', () => {
   test('a message the gate refuses is recorded as rejected, with no turn run', async () => {
     queue = [message('e3'), message('e4')]
     const ctx = await mount({ budget: { capacity: 1 } })
-    await wait(60)
+    await waitFor(() => turnsOf(ctx).snapshot().recent.length === 2, 'both turns to be recorded')
 
     const turns = ctx.get('dsbot-channel.turns') as {
       snapshot(): { recent: { outcome: string; code?: string }[]; started: number }
@@ -195,7 +202,7 @@ describe('the observation surface is read-only', () => {
   test('reading it changes neither the counters nor the quota', async () => {
     queue = [message('e5')]
     const ctx = await mount({ budget: { capacity: 40 } })
-    await wait()
+    await waitFor(() => turnsOf(ctx).snapshot().recent.length === 1, 'the turn to finish')
 
     const turns = ctx.get('dsbot-channel.turns') as { snapshot(): unknown }
     const usage = ctx.get('dsbot-channel.usage') as UsageService
@@ -211,13 +218,13 @@ describe('the observation surface is read-only', () => {
   test('a mount that is never read behaves exactly like one that is', async () => {
     queue = [message('e6')]
     const read = await mount()
-    await wait()
+    await waitFor(() => turnsOf(read).snapshot().recent.length === 1, 'the read turn to finish')
     const turns = read.get('dsbot-channel.turns') as { snapshot(): { started: number; replied: number } }
     const observed = turns.snapshot()
 
     queue = [message('e7')]
     const quiet = await mount()
-    await wait()
+    await waitFor(() => turnsOf(quiet).snapshot().recent.length === 1, 'the quiet turn to finish')
     const quietTurns = quiet.get('dsbot-channel.turns') as { snapshot(): { started: number; replied: number } }
     const unobserved = quietTurns.snapshot()
 

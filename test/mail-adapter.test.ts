@@ -3,6 +3,7 @@ import { MailAdapter } from '../src/adapters/mail/adapter.js'
 import type { MailConfig } from '../src/adapters/mail/adapter.js'
 import type { Cursor, FetchedMail, MailTransport } from '../src/adapters/mail/transport.js'
 import type { AdapterPorts, InboundMessage, InboundVerdict } from '../src/contract.js'
+import { waitFor } from './wait.js'
 
 const CRLF = '\r\n'
 
@@ -71,8 +72,6 @@ const ports = (verdicts: InboundVerdict[], received: InboundMessage[] = []): Ada
   },
 })
 
-const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
-
 describe('the raw bytes reach the reader untouched', () => {
   test('a latin-1 body arrives as its own characters', async () => {
     const latin = Buffer.from(
@@ -92,7 +91,7 @@ describe('the raw bytes reach the reader untouched', () => {
     const received: InboundMessage[] = []
     const adapter = new MailAdapter(config(), { transport: fakeTransport(state) })
     const handle = await adapter.start(ports([], received))
-    await wait(60)
+    await waitFor(() => received.length === 1, 'the message to be delivered')
     expect(received[0]?.body.text).toContain('café')
     await handle.stop()
   })
@@ -104,7 +103,7 @@ describe('the mail adapter polls and answers', () => {
     const received: InboundMessage[] = []
     const adapter = new MailAdapter(config(), { transport: fakeTransport(state) })
     const handle = await adapter.start(ports([], received))
-    await wait(60)
+    await waitFor(() => state.seen.length === 1 && received.length === 1, 'the mail to be seen')
     expect(received).toHaveLength(1)
     expect(received[0]).toMatchObject({ sessionKey: 'mail:root-100@example.test', replyTarget: 'seal@example.test' })
     expect(state.seen).toEqual([10])
@@ -116,7 +115,7 @@ describe('the mail adapter polls and answers', () => {
     const state: FakeState = { queue: [{ uid: 11, raw: raw({ messageId: 'busy-1@example.test' }) }], seen: [], sent: [], fetches: [], closed: false }
     const adapter = new MailAdapter(config(), { transport: fakeTransport(state) })
     const handle = await adapter.start(ports([{ ok: false, code: 'busy', reason: 'full' }]))
-    await wait(60)
+    await waitFor(() => state.fetches.length >= 2, 'the next poll')
     expect(state.seen).toEqual([])
     const cursor = state.fetches.at(-1)?.cursor
     expect(cursor?.uid).toBe(0)
@@ -135,7 +134,7 @@ describe('the mail adapter polls and answers', () => {
     const received: InboundMessage[] = []
     const adapter = new MailAdapter(config(), { transport: fakeTransport(state) })
     const handle = await adapter.start(ports([], received))
-    await wait(80)
+    await waitFor(() => state.fetches.length >= 2, 'both polls')
     expect(received).toHaveLength(1)
     await handle.stop()
   })
@@ -152,7 +151,10 @@ describe('the mail adapter polls and answers', () => {
     const received: InboundMessage[] = []
     const adapter = new MailAdapter(config(), { transport: fakeTransport(state) })
     const handle = await adapter.start(ports([], received))
-    await wait(80)
+    await waitFor(
+      () => received.some((one) => one.requestId === 'after-bad@example.test'),
+      'the message after the broken one',
+    )
     expect(received.map((one) => one.requestId)).toContain('after-bad@example.test')
     await handle.stop()
   })
@@ -162,7 +164,7 @@ describe('the mail adapter polls and answers', () => {
     const received: InboundMessage[] = []
     const adapter = new MailAdapter(config(), { transport: fakeTransport(state) })
     const handle = await adapter.start(ports([], received))
-    await wait(60)
+    await waitFor(() => received.length === 1, 'the mail to be delivered')
     const message = received[0]!
     const result = await adapter.send({
       target: message.replyTarget,

@@ -9,6 +9,7 @@ import { defineAdapterPlugin } from '../src/adapter-registry.js'
 import { registryPlugin } from '../src/registry-plugin.js'
 import { buildListenerHealth, buildStatus, NO_MEDIA } from '../src/adapter-status.js'
 import type { AdapterPorts, ChannelAdapter, InboundMessage, InboundVerdict, SendResult } from '../src/contract.js'
+import { waitFor } from './wait.js'
 
 const REF = '{{SECRET_e2e_judge}}'
 const SECRET = 'judge-secret-value'
@@ -155,15 +156,6 @@ const providerConfig = (url: string): Record<string, unknown> => ({
   model: 'test/model',
 })
 
-async function settle(): Promise<void> {
-  const started = Date.now()
-  while (verdicts.length === 0 && Date.now() - started < 3000) {
-    await new Promise((resolve) => setTimeout(resolve, 5))
-  }
-  await new Promise((resolve) => setTimeout(resolve, 50))
-  await new Promise((resolve) => setImmediate(() => setImmediate(resolve)))
-}
-
 afterEach(() => {
   queue = []
   verdicts = []
@@ -178,7 +170,7 @@ describe('a provider under the gateway', () => {
     await services(ctx)
     await ctx.plugin(systemOne as never, providerConfig(server.url) as never)
     await mountGateway(ctx, { global: [{ id: 'j', type: 'judge', allowAtLeast: 0.5, question }] })
-    await settle()
+    await waitFor(() => verdicts.length === 1 && server.hits.length === 1 && prompted === 1, 'the judged turn')
 
     expect(server.hits).toHaveLength(1)
     expect(prompted).toBe(1)
@@ -194,7 +186,7 @@ describe('a provider under the gateway', () => {
     await services(ctx)
     await ctx.plugin(systemOne as never, providerConfig(server.url) as never)
     await mountGateway(ctx, { global: [{ id: 'j', type: 'judge', allowAtLeast: 0.5, question }] })
-    await settle()
+    await waitFor(() => verdicts.length === 1 && server.hits.length === 1, 'the refused turn')
 
     expect(server.hits).toHaveLength(1)
     expect(prompted).toBe(0)
@@ -209,7 +201,7 @@ describe('a provider under the gateway', () => {
     await services(ctx)
     await ctx.plugin(systemOne as never, providerConfig(server.url) as never)
     await mountGateway(ctx)
-    await settle()
+    await waitFor(() => verdicts.length === 1 && prompted === 1, 'the turn to run')
 
     expect(server.hits).toHaveLength(0)
     expect(prompted).toBe(1)
@@ -228,7 +220,7 @@ describe('a provider under the gateway', () => {
         { id: 'two', type: 'judge', question: { type: 'score', instructions: 'how good is it?', criteria: ['bad', 'good'] } },
       ],
     })
-    await settle()
+    await waitFor(() => verdicts.length === 1 && server.hits.length === 2, 'both judges to ask')
 
     expect(server.hits).toHaveLength(2)
     expect((server.hits[0]!.body.questions as Record<string, Record<string, unknown>>).judge!.instructions).toBe(
@@ -252,7 +244,7 @@ describe('a provider under the gateway', () => {
         { id: 'two', type: 'judge', question, context: { tone: 'friendly' } },
       ],
     })
-    await settle()
+    await waitFor(() => verdicts.length === 1 && server.hits.length === 2, 'both judges to ask')
 
     expect(server.hits).toHaveLength(2)
     const sent = server.hits.map((hit) => (hit.body.state as Record<string, unknown>).context)

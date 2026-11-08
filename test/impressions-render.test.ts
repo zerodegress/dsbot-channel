@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { ImpressionStore, impressionId } from '../src/impressions.js'
 import type { Impression } from '../src/impressions.js'
+import { waitFor } from './wait.js'
 
 const AT = 1_700_000_000_000
 let dir = ''
@@ -33,6 +34,7 @@ function note(text = 'alice likes tea'): Impression {
   return { ...base, id: impressionId(base) }
 }
 
+/** Observes a window for a retry that must not happen; there is no event to wait for. */
 function settle(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 40))
 }
@@ -53,7 +55,7 @@ describe('a render that cannot land', () => {
     })
     await store.load()
     await store.transact('person', 'alice', () => [note()])
-    await settle()
+    await waitFor(() => attempts === 2, 'the two render attempts')
     expect(attempts).toBe(2)
 
     await settle()
@@ -61,12 +63,12 @@ describe('a render that cannot land', () => {
 
     failing = false
     await store.transact('person', 'alice', (records) => [...records, note('second')])
-    await settle()
+    await waitFor(() => attempts === 3, 'the successful render')
     expect(attempts).toBe(3)
 
     failing = true
     await store.transact('person', 'alice', (records) => [...records, note('third')])
-    await settle()
+    await waitFor(() => attempts === 5, 'the retried render')
     expect(attempts).toBe(5)
   })
 })
