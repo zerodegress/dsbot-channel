@@ -355,7 +355,15 @@ describe('the onebot sender', () => {
       target: 'group:12345',
       eventId: 'evt-file',
       body: '',
-      media: [{ type: 'file', url: null, handle: 'ab12.file', name: 'a.txt' }],
+      media: [
+        {
+          type: 'file',
+          url: null,
+          handle: 'ab12.file',
+          name: 'a.txt',
+          owner: { kind: 'onebot', instance: 'onebot:a' },
+        },
+      ],
       sender: 'bot-a',
       instance: 'onebot:a',
     })

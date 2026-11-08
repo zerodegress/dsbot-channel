@@ -332,6 +332,31 @@ describe('an OneBot link that carries no media or history yet', () => {
     })
   })
 
+  test('send_file sends a handle this instance received', async () => {
+    const mounted = await mount()
+    expect(
+      await post(mounted.port, event({ message: [{ type: 'file', data: { file: 'f-9', name: 'report.pdf' } }] })),
+    ).toBe(204)
+    await waitFor(() => mounted.sessions.length === 1)
+    mounted.calls.length = 0
+
+    const tool = mounted.tools.find((one) => one.name === 'send_file')
+    if (tool === undefined) throw new Error('send_file is not registered')
+
+    const answer = JSON.parse(
+      (await tool.execute(
+        { handle: 'f-9', name: 'report.pdf', channel: 'onebot:a', target: 'group:30003' },
+        { agent: { id: mounted.sessions[0] } },
+      )) as string,
+    ) as Record<string, unknown>
+
+    expect(answer).toEqual({ ok: true, messageId: '77' })
+    expect(mounted.calls[0]).toMatchObject({
+      action: 'upload_group_file',
+      body: { group_id: '30003', file: 'f-9', name: 'report.pdf' },
+    })
+  })
+
   test('send_file reaches the upload action when the profile opened it', async () => {
     const mounted = await mount({}, [], { fileFromUrl: true })
     const tool = mounted.tools.find((one) => one.name === 'send_file')
