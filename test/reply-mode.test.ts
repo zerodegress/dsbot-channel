@@ -161,8 +161,6 @@ async function mount(
   return ctx
 }
 
-const wait = (ms = 20): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
-
 type TurnReader = { snapshot(): { recent: { outcome: string }[]; dropped: number; replied: number; empty: number } }
 
 function turnsOf(ctx: Context): TurnReader {
@@ -224,6 +222,7 @@ describe('the top level supplies defaults an adapter can replace', () => {
       { default: 'auto', rules: [{ when: { source: { kind: 'x-demo' } }, mode: 'tool' }] },
       { adapter: { reply: { default: 'tool' } } },
     )
+    await waitFor(() => turnsOf(ctx).snapshot().recent.length === 1, 'the turn to finish')
 
     const status = ctx.get('dsbot-channel.status') as {
       snapshot(): { config: { channel: string; layers: Record<string, string> }[] }
@@ -239,16 +238,15 @@ describe('the top level supplies defaults an adapter can replace', () => {
 
 describe('the turn block follows the same per-key rule', () => {
   test('an adapter coalesce window replaces the top-level one', async () => {
-    await wait(30)
     queue = [message('e-turn-1')]
     verdicts = []
     outbound = []
     prompted.length = 0
-    await mount({ default: 'auto' }, { turn: { coalesceMs: 1_000 }, adapter: { turn: { coalesceMs: 0 } } })
+    const ctx = await mount({ default: 'auto' }, { turn: { coalesceMs: 1_000 }, adapter: { turn: { coalesceMs: 0 } } })
 
     await waitFor(() => prompted.length === 1, 'the turn to prompt', 500)
     expect(prompted).toHaveLength(1)
-    await wait(30)
+    await waitFor(() => turnsOf(ctx).snapshot().recent.length === 1, 'the turn to finish')
   })
 
   test('the status names the turn keys by level', async () => {
