@@ -757,7 +757,12 @@ export class OneBotAdapter implements ChannelAdapter {
       const owner = item.owner
       if (owner === undefined || owner.kind !== this.kind || owner.instance !== this.#config.channel) {
         this.#warn?.('dsbot-channel: dropped a file whose handle belongs to another instance')
-        return { ok: false, code: 'rejected', retryable: false, reason: 'the file handle belongs to another instance' }
+        return {
+          ok: false,
+          code: 'rejected',
+          retryable: false,
+          reason: 'This file handle was issued by another instance; send it back on the instance that received it.',
+        }
       }
     }
     const name = item.name

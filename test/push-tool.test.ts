@@ -80,6 +80,7 @@ describe('addressing a push', () => {
     const result = await router.push({ text: 'hi', channel: 'p2p:gone', target: 'seal' })
 
     expect(result).toMatchObject({ ok: false, code: 'unknown_channel', retryable: false })
+    if (!result.ok) expect(result.reason).toContain('Known channels: p2p:orca, p2p:relay')
   })
 
   test('no channel and no source at all is refused', async () => {
@@ -88,6 +89,24 @@ describe('addressing a push', () => {
     const result = await router.push({ text: 'hi' }, 'session-without-traffic')
 
     expect(result).toMatchObject({ ok: false, code: 'no_source', retryable: false })
+    if (!result.ok) expect(result.reason).toContain('name channel and target explicitly')
+  })
+
+  test('a channel with no address to inherit is refused', async () => {
+    const { router } = harness({ source: { channel: 'p2p:orca' } })
+
+    const result = await router.push({ text: 'hi' }, 'session-1')
+
+    expect(result).toMatchObject({ ok: false, code: 'no_target', retryable: false })
+    if (!result.ok) expect(result.reason).toContain('name a target')
+  })
+
+  test('a named channel without a target and without a source is refused', async () => {
+    const { router } = harness()
+
+    const result = await router.push({ text: 'hi', channel: 'p2p:orca' })
+
+    expect(result).toMatchObject({ ok: false, code: 'no_target', retryable: false })
   })
 
   test('an address the adapter cannot reach is refused with its reason', async () => {

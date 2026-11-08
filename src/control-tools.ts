@@ -2,6 +2,7 @@ import { defineTool } from '@deepseek-ai/dsh-tools'
 import { REFUSE_REASONS } from './contract.js'
 import type { RefuseReason } from './contract.js'
 import type { Scope } from './event-types.js'
+import { NO_TURN } from './tool-errors.js'
 
 /** What core knows about the turn a tool is running inside; nothing here is peer specific. */
 export interface TurnRef {
@@ -49,8 +50,6 @@ export interface ControlPorts {
   decline: (turn: TurnRef, reason: RefuseReason, note?: string) => Promise<DeclinedResult>
 }
 
-const NO_TURN = 'this tool is only available while answering a message'
-
 const output = {
   schema: { type: 'string' as const },
   render: (_args: unknown, value: unknown) => [{ type: 'text' as const, text: String(value) }],
@@ -61,7 +60,7 @@ export function createNoReplyTool(ports: ControlPorts) {
   return defineTool({
     name: 'no_reply',
     description:
-      'Close this conversation without sending anything back. Use it when the message needs no answer.',
+      'Close the conversation this channel turn answers without sending anything back. Use it when that message needs no answer. Only inside a turn started by a channel message; any other turn ends without calling a tool.',
     parameters: {},
     output,
     async execute(_args: unknown, exec: { agent?: { id?: string }; concludeTurn: () => void }): Promise<string> {
@@ -80,15 +79,15 @@ export function createDeclineTool(ports: ControlPorts) {
   return defineTool({
     name: 'decline',
     description:
-      'Refuse this request and tell the sender why. The conversation is not answered further and closes.',
+      'Refuse the request this channel turn answers and tell the sender why when the channel can carry a refusal; the conversation closes either way. Only inside a turn started by a channel message. If the channel cannot carry a refusal, the tool closes silently and returns declined:false; do not claim the sender was told.',
     parameters: {
       reason: {
         type: 'string',
         required: true,
         enum: [...REFUSE_REASONS],
-        description: 'Why the request is refused, from the closed set the channel can tell the sender',
+        description: 'Why the request is refused; this is the reason the sender sees.',
       },
-      note: { type: 'string', description: 'One optional line the sender sees with the refusal' },
+      note: { type: 'string', description: 'One optional line the sender sees with the refusal.' },
     },
     output,
     async execute(
@@ -101,7 +100,7 @@ export function createDeclineTool(ports: ControlPorts) {
         return JSON.stringify({
           ok: false,
           code: 'unsupported_argument',
-          reason: `reason must be one of ${REFUSE_REASONS.join(', ')}, not "${args.reason}"`,
+          reason: `reason must be one of ${REFUSE_REASONS.join(', ')}; this is the reason the sender sees, not "${args.reason}".`,
         })
       }
       const reason = args.reason as RefuseReason

@@ -154,7 +154,7 @@ describe('the gate is read at call time, on the channel the call names', () => {
     const declared = await call(image, { url: 'https://example.test/a.png', channel: 'onebot:main', target: 'group:1' })
     expect(refused.reason).toContain('capabilities.image.out is false')
     expect(declared.code).toBe(UNSUPPORTED_CAPABILITY)
-    expect(declared.reason).toContain('no sender')
+    expect(declared.reason).toContain('has no image sender')
   })
 
   test('a transport that can send images only from a handle says which source is missing', async () => {
@@ -217,7 +217,7 @@ describe('a voice send the gate lets through', () => {
     const { voice } = harness({ 'onebot:main': caps({ voice: { in: true, out: true, fromUrl: true, fromHandle: true } }) })
     const result = await call(voice, { handle: 'v-1', channel: 'onebot:main', target: 'group:1' })
     expect(result).toMatchObject({ ok: false, code: 'unsupported_argument' })
-    expect(result.reason).toContain('not in a channel turn')
+    expect(result.reason).toContain('not a channel turn')
   })
 
   test('a voice url is trimmed and stripped of credentials before the push', async () => {

@@ -6,6 +6,7 @@ import { ImpressionStore } from '../src/impressions.js'
 import { createImpressionForget, createImpressionGet, createImpressionPut } from '../src/impression-tools.js'
 import type { ImpressionPorts } from '../src/impression-tools.js'
 import type { TurnRef } from '../src/control-tools.js'
+import { NO_TURN } from '../src/tool-errors.js'
 
 const AT = 1_700_000_000_000
 const DAY = 86_400_000
@@ -108,11 +109,11 @@ describe('impression_put', () => {
       { text: '', kind: 'fact' },
       { text: 'x'.repeat(241), kind: 'fact' },
       { text: 'two\nlines', kind: 'fact' },
-      { text: 'x', kind: 'junk' },
       { text: 'x', kind: 'fact', share: 'cross' },
     ]) {
       expect(parse(await put.execute(args as never, h.exec()))).toMatchObject({ ok: false, code: 'unsupported_argument' })
     }
+    await expect(put.execute({ text: 'x', kind: 'junk' } as never, h.exec())).rejects.toThrow(/kind/)
   })
 
   test('clamps confidence, defaults it, and gates cross sharing by kind', async () => {
@@ -153,7 +154,7 @@ describe('impression_put', () => {
   test('is refused outside a turn', async () => {
     const h = await harness()
     await expect(createImpressionPut(h.ports).execute({ text: 'x', kind: 'fact' }, h.exec('other'))).rejects.toThrow(
-      'this tool is only available while answering a message',
+      NO_TURN,
     )
   })
 })
@@ -214,9 +215,17 @@ describe('impression_get', () => {
     }
   })
 
-  test('returns nothing for a peer turn', async () => {
+  test('refuses an unknown scope', async () => {
+    const h = await harness()
+    await expect(createImpressionGet(h.ports).execute({ scope: 'nonsense' } as never, h.exec())).rejects.toThrow(/scope/)
+  })
+
+  test('a peer turn has no partition to read', async () => {
     const h = await harness({ kind: 'p2p', scope: 'p2p' })
-    expect(parse(await createImpressionGet(h.ports).execute({ scope: 'c2c' }, h.exec()))).toEqual({ ok: true, records: [] })
+    expect(parse(await createImpressionGet(h.ports).execute({ scope: 'c2c' }, h.exec()))).toMatchObject({
+      ok: false,
+      code: 'unsupported',
+    })
   })
 
   test('reads the group archive only with about "group"', async () => {
@@ -255,5 +264,16 @@ describe('impression_forget', () => {
       ok: false,
       code: 'unsupported_argument',
     })
+  })
+
+  test('refuses an id and all together', async () => {
+    const h = await harness()
+    const put = await createImpressionPut(h.ports).execute({ text: 'alice ships on Fridays', kind: 'fact' }, h.exec())
+    const id = parse(put).id as string
+    const result = parse(await createImpressionForget(h.ports).execute({ id, all: true }, h.exec()))
+    expect(result).toMatchObject({ ok: false, code: 'unsupported_argument' })
+    const kept = await h.store.read('person', 'alice')
+    if (!kept.ok) throw new Error(kept.reason)
+    expect(kept.records.map((record) => record.id)).toEqual([id])
   })
 })

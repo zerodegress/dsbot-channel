@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { createDeclineTool, createNoReplyTool } from '../src/control-tools.js'
 import type { ControlPorts, TurnRef } from '../src/control-tools.js'
+import { NO_TURN } from '../src/tool-errors.js'
 
 function harness(options: { declined?: { ok: boolean; code?: string; reason?: string } } = {}) {
   const closed: string[] = []
@@ -60,9 +61,7 @@ describe('no_reply', () => {
   test('is refused outside a turn, so a session without one cannot close a chain', async () => {
     const { ports, exec } = harness()
 
-    await expect(createNoReplyTool(ports).execute({}, exec('group-session'))).rejects.toThrow(
-      'this tool is only available while answering a message',
-    )
+    await expect(createNoReplyTool(ports).execute({}, exec('group-session'))).rejects.toThrow(NO_TURN)
   })
 })
 
