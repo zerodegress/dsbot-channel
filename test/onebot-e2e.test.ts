@@ -293,6 +293,7 @@ describe('an OneBot link that carries no media or history yet', () => {
       await post(mounted.port, event({ message: [{ type: 'record', data: { file: 'ab12.amr' } }] })),
     ).toBe(204)
     await waitFor(() => mounted.sessions.length === 1)
+    await waitFor(() => mounted.calls.length > 0)
     mounted.calls.length = 0
 
     const tool = mounted.tools.find((one) => one.name === 'send_voice')
@@ -338,6 +339,7 @@ describe('an OneBot link that carries no media or history yet', () => {
       await post(mounted.port, event({ message: [{ type: 'file', data: { file: 'f-9', name: 'report.pdf' } }] })),
     ).toBe(204)
     await waitFor(() => mounted.sessions.length === 1)
+    await waitFor(() => mounted.calls.length > 0)
     mounted.calls.length = 0
 
     const tool = mounted.tools.find((one) => one.name === 'send_file')
