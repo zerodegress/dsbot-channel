@@ -18,6 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `send_file` takes exactly one of an http(s) url or a handle this instance received; a handle goes back only from the turn and to the channel that received it, and a url still needs `transport.fileFromUrl`.
 - Every message a turn reads starts with a bracketed line naming its channel, scope, peer, author and the message it answers; `body.text` is the raw text for every adapter, and the p2p excerpt stays in adapter meta.
+- Every push and media tool now states where `channel` and `target` may be omitted: only inside a turn started by a channel message. Outside such a turn the call fails with `no_source` or `no_target`, and every error names the next step, such as a link in a text message, a handle this instance received, or `transport.fileFromUrl`.
+- `no_reply` and `decline` state that they only work inside a turn started by a channel message; `decline` also says that a channel which cannot carry a refusal closes silently and answers `declined: false`.
+- `kind`, `share` and `about` on `impression_put`, `scope` and `about` on `impression_get`, and `about` on `impression_forget` are enums, so an invalid value fails schema validation before the tool runs.
+- `impression_get` in a peer-to-peer turn now fails with `unsupported`, like `impression_put` and `impression_forget`.
+- `impression_forget` takes exactly one of `id` and `all`: giving both or neither is refused.
 
 ### Fixed
 
