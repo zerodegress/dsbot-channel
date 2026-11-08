@@ -45,6 +45,7 @@ interface MountOptions {
   events?: Record<string, unknown>
   dialect?: string
   judge?: (event: unknown, context: unknown) => Promise<{ score: number; reason?: string }>
+  pipeline?: Record<string, unknown>[]
 }
 
 async function mount(api: string, options: MountOptions = {}): Promise<{ ctx: Context; port: number; judged: () => number }> {
@@ -82,7 +83,7 @@ async function mount(api: string, options: MountOptions = {}): Promise<{ ctx: Co
   await ctx.plugin(registryPlugin)
   await ctx.plugin(registryPlugin)
   await ctx.plugin(entry, {
-    pipeline: { global: [{ id: 'j', type: 'judge', allowAtLeast: 0.5 }] },
+    pipeline: { global: options.pipeline ?? [{ id: 'j', type: 'judge', allowAtLeast: 0.5 }] },
     adapters: [
       {
         kind: 'webhook',
@@ -150,6 +151,68 @@ const githubHeaders = (delivery: string, event = 'issue_comment') => ({
   'x-github-event': event,
   'x-github-delivery': delivery,
   'x-hub-signature-256': sign(commentPayload),
+})
+
+describe('a CI run is filtered by its class and sub-action', () => {
+  const runPayload = (action: string): string =>
+    JSON.stringify({
+      action,
+      repository: repo,
+      workflow_run: {
+        id: 123,
+        run_attempt: 1,
+        name: 'ci',
+        status: action === 'completed' ? 'completed' : 'in_progress',
+        conclusion: action === 'completed' ? 'success' : null,
+        head_branch: 'main',
+        html_url: 'https://example.test/acme/api/actions/runs/123',
+        pull_requests: [],
+      },
+      sender: { login: 'seal', type: 'User' },
+    })
+
+  test('an in-progress run starts no turn while a completed one does', async () => {
+    const api = await apiStub()
+    const { ctx, port } = await mount(api.url, {
+      events: { turn: ['action.ci'] },
+      pipeline: [
+        {
+          id: 'skip-progress',
+          type: 'when',
+          test: { event: 'action.ci', action: ['queued', 'waiting', 'in_progress'] },
+          outcome: 'deny',
+        },
+        { id: 'accept-completed', type: 'when', test: { event: 'action.ci', action: 'completed' }, outcome: 'allow' },
+      ],
+    })
+    const turns = ctx.get('dsbot-channel.turns') as { snapshot(): { started: number } }
+
+    const progress = runPayload('in_progress')
+    expect(
+      (
+        await post(port, progress, {
+          'x-github-event': 'workflow_run',
+          'x-github-delivery': 'wf-1',
+          'x-hub-signature-256': sign(progress),
+        })
+      ).status,
+    ).toBe(200)
+    await new Promise((resolve) => setTimeout(resolve, 80))
+    expect(turns.snapshot().started).toBe(0)
+
+    const completed = runPayload('completed')
+    expect(
+      (
+        await post(port, completed, {
+          'x-github-event': 'workflow_run',
+          'x-github-delivery': 'wf-2',
+          'x-hub-signature-256': sign(completed),
+        })
+      ).status,
+    ).toBe(200)
+    await new Promise((resolve) => setTimeout(resolve, 80))
+    expect(turns.snapshot().started).toBe(1)
+  })
 })
 
 describe('a webhook request has to prove itself', () => {

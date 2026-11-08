@@ -32,6 +32,19 @@ describe('a matcher reads one fact or several', () => {
     expect(await run({ mentioned: true }, event({ mentioned: { self: false, others: false, all: true } }))).toBe('deny')
     expect(await run({ replyToMe: true }, event({ replyToMe: true }))).toBe('deny')
     expect(await run({ ownRecent: true }, event({ ownRecent: true }))).toBe('deny')
+    expect(await run({ event: 'action.ci' }, event({ event: 'action.ci' }))).toBe('deny')
+    expect(await run({ event: ['action.ci', 'action.push'] }, event({ event: 'action.push' }))).toBe('deny')
+    expect(await run({ action: 'completed' }, event({ event: 'action.ci', action: 'completed' }))).toBe('deny')
+    expect(await run({ action: ['queued', 'in_progress'] }, event({ action: 'in_progress' }))).toBe('deny')
+  })
+
+  test('a class or action the event does not carry never matches', async () => {
+    const run = async (spec: unknown, one: PipelineEvent) =>
+      (await buildPipeline([when(spec, 'deny'), when({ scope: 'group' }, 'allow')], {}).run(one)).decision
+    expect(await run({ event: 'action.ci' }, event({ event: 'action.push' }))).toBe('allow')
+    expect(await run({ action: 'completed' }, event({ event: 'action.push' }))).toBe('allow')
+    expect(await run({ action: 'completed' }, event({ event: 'action.ci', action: 'queued' }))).toBe('allow')
+    expect(await run({ event: 'action.ci' }, event())).toBe('allow')
   })
 
   test('a missing peer counts as not in a list and not equal', () => {
@@ -48,6 +61,40 @@ describe('a matcher reads one fact or several', () => {
     expect(quiet.decision).toBe('deny')
     const mentioned = await both.run(event({ mentioned: { self: true, others: false, all: false } }))
     expect(mentioned.decision).toBe('deny')
+  })
+})
+
+describe('a matcher reads a CI run', () => {
+  const ci = (action?: string) => event({ event: 'action.ci', ...(action === undefined ? {} : { action }) })
+  const pipeline = () =>
+    buildPipeline(
+      [
+        when({ event: 'action.ci', action: ['queued', 'waiting', 'in_progress'] }, 'deny'),
+        when({ event: 'action.ci' }, 'allow'),
+      ],
+      {},
+    )
+
+  test('queued, waiting and in progress are refused while a completed run passes', async () => {
+    for (const state of ['queued', 'waiting', 'in_progress']) {
+      expect((await pipeline().run(ci(state))).decision).toBe('deny')
+    }
+    expect((await pipeline().run(ci('completed'))).decision).toBe('allow')
+  })
+
+  test('a push is its own class and carries no sub-action', async () => {
+    const push = event({ event: 'action.push' })
+    const classes = buildPipeline([when({ event: 'action.push' }, 'deny')], {})
+    expect((await classes.run(push)).decision).toBe('deny')
+    const progress = buildPipeline([when({ action: ['queued', 'in_progress'] }, 'deny'), when({ scope: 'group' }, 'allow')], {})
+    expect((await progress.run(push)).decision).toBe('allow')
+  })
+
+  test('a matcher that names an empty value fails the mount', () => {
+    expect(matchProblems({ event: '' })).toContain('event must not be empty')
+    expect(matchProblems({ action: [] })).toContain('action must not be empty')
+    expect(matchProblems({ action: ['queued', 7] })).toContain('action names a non-string')
+    expect(matchProblems({ event: 7 })).toContain('event must be a string or a list of strings')
   })
 })
 

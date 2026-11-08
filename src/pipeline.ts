@@ -15,6 +15,10 @@ export interface PipelineEvent {
   /** The adapter kind and instance the event arrived on, for provenance. */
   kind: string
   instance: string
+  /** The transport class, the same string `events.turn` names, e.g. `action.ci`. */
+  event?: string
+  /** The transport sub-action, e.g. `completed`; absent when the transport names none. */
+  action?: string
   scope: Scope
   mentioned: Mentioned
   /** What the rules match on; empty when the adapter carries no text. */

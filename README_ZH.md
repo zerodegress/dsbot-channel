@@ -368,8 +368,10 @@ config:
 | `mentioned` | `true` / `false` | 本 bot 或所有人被点名 |
 | `replyToMe` | `true` / `false` | 这条消息引用了本 bot 在同一 channel 上发出的消息 |
 | `ownRecent` | `true` / `false` | 本 bot 在本会话说过话、会话静默不足十分钟，且此后收到的消息少于十条 |
+| `event` | 字符串或字符串列表 | 事件的类名，与 `events.turn` 用同一个名字，如 `action.ci` |
+| `action` | 字符串或字符串列表 | 事件的子动作，如 `completed`；不带子动作的事件不匹配 |
 
-至少写一个键，写了多个必须同时成立。本 bot 成功发出消息会把 `ownRecent` 归零，发送失败不归零；会话静默满十分钟后过期，期间有新消息会刷新。`replyToMe` 由 adapter 给出，没有父消息 id 时恒为 false；非消息事件两者都为 false。没有键、未知键、`in` 与 `notIn` 同时写、空列表或非布尔值都会让挂载失败。命中会把 `when_allow` 或 `when_deny` 记进 `reasons`；`pass` 与未命中不记。
+至少写一个键，写了多个必须同时成立。本 bot 成功发出消息会把 `ownRecent` 归零，发送失败不归零；会话静默满十分钟后过期，期间有新消息会刷新。`replyToMe` 由 adapter 给出，没有父消息 id 时恒为 false；非消息事件两者都为 false。`event` 与 `action` 比较事件的类名与子动作；列表命中任意一项即可，事件不带子动作时 `action` 一律不匹配。没有键、未知键、`in` 与 `notIn` 同时写、空列表、非字符串的类名或非布尔值都会让挂载失败。命中会把 `when_allow` 或 `when_deny` 记进 `reasons`；`pass` 与未命中不记。
 
 ```yaml
 config:
