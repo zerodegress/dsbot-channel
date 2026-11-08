@@ -39,6 +39,7 @@ function send(target: string, file: { url?: string; handle?: string; name?: stri
         type: 'file',
         url: file.url ?? null,
         handle: file.handle ?? null,
+        ...(file.handle === undefined ? {} : { owner: { kind: 'onebot', instance: 'inst-a' } }),
         ...(file.name === undefined ? {} : { name: file.name }),
       },
     ],
@@ -123,6 +124,29 @@ describe('sending a file over the OneBot api', () => {
 
     const failed = await onebot.send(send('group:1', { handle: 'token-1', name: 'a.txt' }))
     expect(failed).toMatchObject({ ok: false, code: 'timeout', retryable: false })
+  })
+
+  test('a file handle from another instance is refused', async () => {
+    const onebot = await started(false)
+    const failed = await onebot.send({
+      target: 'group:1',
+      body: '',
+      eventId: 'e-1',
+      sender: 'bot-a',
+      instance: 'inst-a',
+      media: [
+        {
+          type: 'file',
+          url: null,
+          handle: 'f-1',
+          name: 'a.txt',
+          owner: { kind: 'onebot', instance: 'inst-b' },
+        },
+      ],
+    })
+    expect(failed).toMatchObject({ ok: false, code: 'rejected' })
+    expect(failed.ok).toBe(false)
+    if (!failed.ok) expect(failed.reason).toContain('another instance')
   })
 
   test('a file without a name is refused before any call', async () => {

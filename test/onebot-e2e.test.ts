@@ -293,6 +293,7 @@ describe('an OneBot link that carries no media or history yet', () => {
       await post(mounted.port, event({ message: [{ type: 'record', data: { file: 'ab12.amr' } }] })),
     ).toBe(204)
     await waitFor(() => mounted.sessions.length === 1)
+    await waitFor(() => mounted.calls.length > 0)
     mounted.calls.length = 0
 
     const tool = mounted.tools.find((one) => one.name === 'send_voice')
@@ -329,6 +330,32 @@ describe('an OneBot link that carries no media or history yet', () => {
     expect(mounted.calls[0]).toMatchObject({
       action: 'send_group_msg',
       body: { group_id: '30003', message: [{ type: 'record', data: { file: 'https://example.test/v.amr' } }] },
+    })
+  })
+
+  test('send_file sends a handle this instance received', async () => {
+    const mounted = await mount()
+    expect(
+      await post(mounted.port, event({ message: [{ type: 'file', data: { file: 'f-9', name: 'report.pdf' } }] })),
+    ).toBe(204)
+    await waitFor(() => mounted.sessions.length === 1)
+    await waitFor(() => mounted.calls.length > 0)
+    mounted.calls.length = 0
+
+    const tool = mounted.tools.find((one) => one.name === 'send_file')
+    if (tool === undefined) throw new Error('send_file is not registered')
+
+    const answer = JSON.parse(
+      (await tool.execute(
+        { handle: 'f-9', name: 'report.pdf', channel: 'onebot:a', target: 'group:30003' },
+        { agent: { id: mounted.sessions[0] } },
+      )) as string,
+    ) as Record<string, unknown>
+
+    expect(answer).toEqual({ ok: true, messageId: '77' })
+    expect(mounted.calls[0]).toMatchObject({
+      action: 'upload_group_file',
+      body: { group_id: '30003', file: 'f-9', name: 'report.pdf' },
     })
   })
 

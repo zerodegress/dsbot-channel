@@ -311,7 +311,7 @@ describe('an argument that cannot become a request', () => {
     const path = await call(image, { url: '/tmp/a.png', channel: 'p2p:a', target: 'peer-a' })
     expect(path).toMatchObject({ ok: false, code: 'unsupported_argument' })
     expect(path.reason).toContain('local path')
-    const relative = await call(file, { url: './a.txt', channel: 'p2p:a', target: 'peer-a' })
+    const relative = await call(file, { url: './a.txt', name: 'a.txt', channel: 'p2p:a', target: 'peer-a' })
     expect(relative).toMatchObject({ code: 'unsupported_argument' })
   })
 
@@ -388,19 +388,33 @@ describe('reading history asks the adapter, never the address', () => {
 })
 
 describe('a file argument is answered before the capability', () => {
+  test('the schema requires a name before the gate is reached', async () => {
+    const gate = harness({ 'onebot:main': caps({ file: { in: true, out: true, fromUrl: true, fromHandle: true } }) })
+    await expect(
+      gate.file.execute({ url: 'https://example.test/a.txt', channel: 'onebot:main', target: 'group:1' } as never, {} as never),
+    ).rejects.toThrow(/name/)
+    expect(gate.sends).toEqual([])
+  })
+
   test('a missing name is refused on a channel that could send it', async () => {
     const gate = harness({ 'onebot:main': caps({ file: { in: true, out: true, fromUrl: true, fromHandle: true } }) })
-    const result = await call(gate.file, { url: 'https://example.test/a.txt', channel: 'onebot:main', target: 'group:1' })
+    const result = await gate.gate.sendFile(
+      { url: 'https://example.test/a.txt', name: '', channel: 'onebot:main', target: 'group:1' },
+      undefined,
+    )
     expect(result).toMatchObject({ ok: false, code: 'unsupported_argument' })
-    expect(result.reason).toContain('name')
+    expect((result as { reason: string }).reason).toContain('name')
     expect(gate.sends).toEqual([])
   })
 
   test('a missing name is still the first answer on a channel that cannot', async () => {
     const gate = harness(empty)
-    const result = await call(gate.file, { url: 'https://example.test/a.txt', channel: 'p2p:a', target: 'peer-a' })
+    const result = await gate.gate.sendFile(
+      { url: 'https://example.test/a.txt', name: '', channel: 'p2p:a', target: 'peer-a' },
+      undefined,
+    )
     expect(result).toMatchObject({ ok: false, code: 'unsupported_argument' })
-    expect(result.reason).toContain('name')
+    expect((result as { reason: string }).reason).toContain('name')
     expect(gate.sends).toEqual([])
   })
 
@@ -421,6 +435,89 @@ describe('a file argument is answered before the capability', () => {
       target: 'group:1',
       media: [{ type: 'file', url: 'https://example.test/a.txt', handle: null, name: 'a.txt' }],
     })
+  })
+
+  test('a file handle names the instance that issued it and rides the push', async () => {
+    const gate = harness(
+      { 'onebot:main': caps({ file: { in: true, out: true, fromUrl: false, fromHandle: true } }) },
+      { channel: 'onebot:main', replyTarget: 'group:1' },
+    )
+    const result = await call(gate.file, {
+      handle: 'f-1',
+      name: 'report.pdf',
+      channel: 'onebot:main',
+      target: 'group:1',
+    })
+
+    expect(result).toEqual({ ok: true, messageId: 'sent-1' })
+    expect(gate.sends[0]).toMatchObject({
+      media: [
+        { type: 'file', url: null, handle: 'f-1', name: 'report.pdf', owner: { kind: 'onebot', instance: 'onebot:main' } },
+      ],
+    })
+  })
+
+  test('a file handle is refused outside its own channel turn', async () => {
+    const caps_ = caps({ file: { in: true, out: true, fromUrl: false, fromHandle: true } })
+    const noSource = harness({ 'onebot:main': caps_ })
+    const missing = await noSource.gate.sendFile(
+      { handle: 'f-1', name: 'a.txt', channel: 'onebot:main', target: 'group:1' },
+      undefined,
+    )
+    expect(missing).toMatchObject({ ok: false, code: 'unsupported_argument' })
+
+    const otherSource = harness({ 'onebot:main': caps_ }, { channel: 'p2p:a', replyTarget: 'peer-a' })
+    const crossed = await otherSource.gate.sendFile(
+      { handle: 'f-1', name: 'a.txt', channel: 'onebot:main', target: 'group:1' },
+      undefined,
+    )
+    expect(crossed).toMatchObject({ ok: false, code: 'unsupported_argument' })
+    expect((crossed as { reason: string }).reason).toContain('p2p:a')
+  })
+
+  test('a file call takes exactly one of url and handle', async () => {
+    const gate = harness({ 'onebot:main': caps({ file: { in: true, out: true, fromUrl: true, fromHandle: true } }) })
+    const both = await gate.gate.sendFile(
+      {
+        url: 'https://example.test/a.txt',
+        handle: 'f-1',
+        name: 'a.txt',
+        channel: 'onebot:main',
+        target: 'group:1',
+      },
+      undefined,
+    )
+    expect(both).toMatchObject({ ok: false, code: 'unsupported_argument' })
+    const neither = await gate.gate.sendFile(
+      { name: 'a.txt', channel: 'onebot:main', target: 'group:1' },
+      undefined,
+    )
+    expect(neither).toMatchObject({ ok: false, code: 'unsupported_argument' })
+  })
+
+  test('a file name that is empty, too long or carries controls is refused', async () => {
+    const gate = harness({ 'onebot:main': caps({ file: { in: true, out: true, fromUrl: true, fromHandle: true } }) })
+    for (const name of ['   ', 'x'.repeat(129), 'a\nb']) {
+      const result = await gate.gate.sendFile(
+        { url: 'https://example.test/a.txt', name, channel: 'onebot:main', target: 'group:1' },
+        undefined,
+      )
+      expect(result).toMatchObject({ ok: false, code: 'unsupported_argument' })
+    }
+  })
+
+  test('a file url over the ceiling is refused', async () => {
+    const gate = harness({ 'onebot:main': caps({ file: { in: true, out: true, fromUrl: true, fromHandle: true } }) })
+    const result = await gate.gate.sendFile(
+      {
+        url: `https://example.test/${'a'.repeat(2100)}`,
+        name: 'a.txt',
+        channel: 'onebot:main',
+        target: 'group:1',
+      },
+      undefined,
+    )
+    expect(result).toMatchObject({ ok: false, code: 'unsupported_argument' })
   })
 
   test('a channel without fileFromUrl refuses a file before it is sent', async () => {

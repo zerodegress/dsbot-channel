@@ -750,6 +750,16 @@ export class OneBotAdapter implements ChannelAdapter {
     if (file === null) {
       return { ok: false, code: 'no_url', retryable: false, reason: 'the file names neither a url nor a handle' }
     }
+    if (item.url === null) {
+      if (capability.fromHandle !== true) {
+        return { ok: false, code: 'unsupported', retryable: false, reason: 'this channel cannot take a file from a handle' }
+      }
+      const owner = item.owner
+      if (owner === undefined || owner.kind !== this.kind || owner.instance !== this.#config.channel) {
+        this.#warn?.('dsbot-channel: dropped a file whose handle belongs to another instance')
+        return { ok: false, code: 'rejected', retryable: false, reason: 'the file handle belongs to another instance' }
+      }
+    }
     const name = item.name
     if (name === undefined || name.trim().length === 0) {
       return { ok: false, code: 'rejected', retryable: false, reason: 'a file needs a name' }
