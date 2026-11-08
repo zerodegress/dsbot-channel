@@ -1,9 +1,12 @@
 import { describe, expect, test } from 'vitest'
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { Context } from '@deepseek-ai/cordis'
 import entry from 'dsbot-channel'
 import { registryPlugin } from '@meta/registry-plugin.js'
-import { SKILL_DESCRIPTION, SKILL_NAME, skillPath } from '@dsbot-channel/core/skill-asset.js'
+import { SKILL_ADAPTER_MARKER, SKILL_DESCRIPTION, SKILL_NAME } from '@dsbot-channel/core/skill-asset.js'
 
 interface Registered {
   name: string
@@ -48,9 +51,24 @@ describe('the skill a profile carries', () => {
     expect(SKILL_NAME).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/)
     expect(registered[0]!.description).toBe(SKILL_DESCRIPTION)
     expect(registered[0]!.description).toContain('dsbot-channel')
-    expect(registered[0]!.content).toBe(readFileSync(skillPath(), 'utf8'))
-    expect(registered[0]!.content.startsWith('# dsbot-channel configuration')).toBe(true)
-    expect(registered[0]!.content).toContain('## Judge provider')
+    const body = readFileSync(new URL('../assets/skill.md', import.meta.url), 'utf8')
+    expect(registered[0]!.content).toBe(body)
+    expect(createHash('sha256').update(body).digest('hex')).toBe(
+      '2ed6a02d6d158563965cfb9abcffef38fb31c89ae4af65160f54a81d9e09f8b8',
+    )
+    expect(body.trimEnd().split('\n')).toHaveLength(297)
+    expect(body).not.toContain(SKILL_ADAPTER_MARKER)
+    expect(body.startsWith('# dsbot-channel configuration')).toBe(true)
+    expect(body).toContain('## Judge provider')
+  })
+
+  test('the fragments rebuild the packaged body', () => {
+    const out = execFileSync(process.execPath, ['scripts/assemble-skill.mjs', '--check'], {
+      cwd: fileURLToPath(new URL('..', import.meta.url)),
+      encoding: 'utf8',
+    })
+    expect(out).toContain('297 lines')
+    expect(out).toContain('2ed6a02d')
   })
 
   test('is not registered when the profile turns it off', async () => {

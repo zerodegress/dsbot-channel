@@ -877,7 +877,17 @@ export async function apply(ctx: Context, raw: unknown): Promise<void> {
   return applyWith(ctx, raw, {})
 }
 
-async function applyWith(ctx: Context, raw: unknown, options: ChannelDeps = {}): Promise<void> {
+/** Applies the plugin with a skill body the caller resolved, such as the assembled meta file. */
+export async function applyWithSkill(ctx: Context, raw: unknown, skillFile: URL): Promise<void> {
+  return applyWith(ctx, raw, {}, skillFile)
+}
+
+async function applyWith(
+  ctx: Context,
+  raw: unknown,
+  options: ChannelDeps = {},
+  skillFile?: URL,
+): Promise<void> {
   const clock = options.now ?? (() => Date.now())
   const setTimer = options.setTimer ?? ((callback: () => void, ms: number) => setTimeout(callback, ms))
   const clearTimer = options.clearTimer ?? ((handle: unknown) => clearTimeout(handle as ReturnType<typeof setTimeout>))
@@ -898,7 +908,7 @@ async function applyWith(ctx: Context, raw: unknown, options: ChannelDeps = {}):
   const written = (adapter: AdapterConfig): Record<string, unknown> | undefined =>
     writtenAdapters[config.adapters.indexOf(adapter)]
   const rawProfile = (raw ?? {}) as { reply?: unknown; turn?: unknown; policy?: unknown; delivery?: unknown }
-  registerSkill(ctx, config.skill !== false, warn)
+  registerSkill(ctx, config.skill !== false, warn, skillFile)
   const flushFailures = { count: 0 }
   const judgeFailures = { count: 0 }
   const flushSessions = async (when: 'reply' | 'shutdown'): Promise<void> => {

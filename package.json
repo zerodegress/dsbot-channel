@@ -72,7 +72,8 @@
     "prepack": "pnpm build",
     "prepublishOnly": "pnpm lint && pnpm typecheck && pnpm test && pnpm audit:prod && pnpm build",
     "audit:prod": "pnpm audit --prod",
-    "build:meta": "pnpm clean && rolldown -c && tsc -p tsconfig.json"
+    "build:meta": "pnpm assemble:skill && pnpm clean && rolldown -c && tsc -p tsconfig.json",
+    "assemble:skill": "node scripts/assemble-skill.mjs"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.0.5",
