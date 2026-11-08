@@ -210,7 +210,7 @@ describe('the messages a turn did not answer', () => {
     await deliver(message({ eventKey: 'm-2', text: 'what is that' }))
     await waitFor(() => prompted.length === 2)
 
-    expect(blocksOf(prompted[1]!)).toContain('[x-group:inst-a · group:- · 20002 (person)]: [image]')
+    expect(blocksOf(prompted[1]!)).toContain('[x-group:inst-a · group:- · 20002 (person)]: [image url=https://example.test/a.png]')
   })
 
   test('a message the policy refused still shows up on the next turn', async () => {
@@ -255,6 +255,22 @@ describe('the messages a turn did not answer', () => {
     const lines = prompted[0]!.split('\n')
     expect(lines).toContain('[x-group:inst-a · group:- · u1 (person)] first')
     expect(lines).toContain('[x-group:inst-a · group:- · 阿明 (10002, person)] second')
+  })
+
+  test('a batch gives every message its own media placeholders', async () => {
+    await mount({ turn: { context: { messages: 10 }, coalesceMs: 50 } })
+    await deliver(message({ eventKey: 'm-1', text: 'first', media: ['image'] }))
+    await deliver(message({ eventKey: 'm-2', text: 'second', senderId: '10002', media: ['file'] }))
+    await waitFor(() => prompted.length === 1)
+    await waitFor(() => prompted[0]!.includes('second'))
+
+    const lines = prompted[0]!.split('\n')
+    expect(lines).toContain(
+      '[x-group:inst-a · group:- · u1 (person)] first [image url=https://example.test/a.png]',
+    )
+    expect(lines).toContain(
+      '[x-group:inst-a · group:- · 10002 (person)] second [file url=https://example.test/a.png]',
+    )
   })
 
   test('reads what the sender said, not the header the adapter put on it', async () => {

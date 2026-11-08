@@ -1,4 +1,5 @@
 import type { EventDescriptor, InboundMessage } from '../../contract.js'
+import { safeUrl } from '../../safe-url.js'
 
 export const WEBHOOK_DIALECTS = ['github', 'forgejo', 'auto'] as const
 export type WebhookDialect = (typeof WEBHOOK_DIALECTS)[number]
@@ -117,22 +118,6 @@ function clipped(value: string | undefined): string | undefined {
   return flat.length <= CI_FIELD_MAX ? flat : flat.slice(0, CI_FIELD_MAX)
 }
 
-/** A link a turn may show: http(s) only, and never with credentials in it. */
-function publicUrl(value: unknown): string | undefined {
-  const raw = text(value)
-  if (raw === undefined) return undefined
-  let url: URL
-  try {
-    url = new URL(raw)
-  } catch {
-    return undefined
-  }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') return undefined
-  url.username = ''
-  url.password = ''
-  return clipped(url.toString())
-}
-
 /** A workflow run names the fields a failure has to show, so a reader need not fetch the run. */
 export function workflowRunSummary(actor: string, entity: Entity, payload: Payload): string {
   const run = record(payload.workflow_run) ?? {}
@@ -144,7 +129,7 @@ export function workflowRunSummary(actor: string, entity: Entity, payload: Paylo
   const number = Array.isArray(run.pull_requests)
     ? run.pull_requests.map((one) => whole(record(one)?.number)).find((one) => one !== undefined)
     : undefined
-  const url = publicUrl(run.html_url)
+  const url = safeUrl(text(run.html_url), CI_FIELD_MAX)
   const parts = [`${actor} workflow_run ${entity.full}`]
   if (name !== undefined) parts.push(`"${name}"`)
   parts.push(state)

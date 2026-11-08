@@ -160,6 +160,33 @@ describe('what an onebot event becomes', () => {
     expect(message.body.text).not.toContain('[CQ:')
   })
 
+  test('a file segment keeps the name the implementation sent', () => {
+    const named = mapOneBotEvent(
+      event({ message: [{ type: 'file', data: { url: 'https://example.test/r.pdf', file: 'f-1', name: 'report.pdf' } }] }),
+      config,
+      noChain,
+    )!
+    expect(named.body.media[0]?.name).toBe('report.pdf')
+    const fileNamed = mapOneBotEvent(
+      event({ message: [{ type: 'file', data: { file: 'f-2', file_name: 'notes.txt' } }] }),
+      config,
+      noChain,
+    )!
+    expect(fileNamed.body.media[0]).toMatchObject({ type: 'file', handle: 'f-2', name: 'notes.txt' })
+  })
+
+  test('a video segment becomes media of its own type', () => {
+    const message = mapOneBotEvent(
+      event({ message: [{ type: 'video', data: { url: 'https://example.test/v.mp4', file: 'v1.mp4' } }] }),
+      config,
+      noChain,
+    )!
+    expect(message.body.media).toEqual([
+      { type: 'video', url: 'https://example.test/v.mp4', handle: 'v1.mp4', owner: { kind: 'onebot', instance: 'onebot:a' } },
+    ])
+    expect(message.body.text).toBe('')
+  })
+
   test('a pure at with no text still becomes a message', () => {
     const message = mapOneBotEvent(event({ message: [{ type: 'at', data: { qq: '10001' } }] }), config, noChain)!
     expect(message.rawText).toBe('')

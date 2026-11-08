@@ -227,6 +227,12 @@ describe('a webhook action becomes a one line event', () => {
     expect(script.message.body.text).toBe('seal workflow_run acme/api "ci" completed/success on main')
   })
 
+  test('a link over the line limit is left out whole, never cut in half', () => {
+    const mapped = workflowRun({ html_url: `https://example.test/${'a'.repeat(300)}` })
+    if (!('message' in mapped)) throw new Error('expected a message')
+    expect(mapped.message.body.text).toBe('seal workflow_run acme/api "ci" completed/success on main')
+  })
+
   test('a link that cannot be parsed is left out too', () => {
     const mapped = workflowRun({ html_url: 'not a url' })
     if (!('message' in mapped)) throw new Error('expected a message')

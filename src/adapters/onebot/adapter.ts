@@ -94,6 +94,7 @@ export const ONEBOT_MAX_BODY_BYTES = 1024 * 1024
 const MEDIA_FOR_SEGMENT: Record<string, MediaRef['type']> = {
   image: 'image',
   record: 'voice',
+  video: 'video',
   file: 'file',
 }
 
@@ -142,7 +143,8 @@ function mediaOf(segments: unknown): { media: MediaInput[]; dropped: number } {
       dropped += 1
       continue
     }
-    media.push({ type, url, handle })
+    const name = type === 'file' ? (typeof one.data?.name === 'string' ? one.data.name : typeof one.data?.file_name === 'string' ? one.data.file_name : undefined) : undefined
+    media.push({ type, url, handle, ...(name === undefined || name.length === 0 ? {} : { name }) })
   }
   return { media, dropped }
 }

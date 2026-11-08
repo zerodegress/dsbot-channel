@@ -28,7 +28,7 @@ export interface Author {
   personId: string | null
 }
 
-export const MEDIA_TYPES = ['image', 'file', 'voice'] as const
+export const MEDIA_TYPES = ['image', 'file', 'voice', 'video'] as const
 export type MediaType = (typeof MEDIA_TYPES)[number]
 
 /** Longest handle a transport may name a media item by; a handle is a token, not free text. */

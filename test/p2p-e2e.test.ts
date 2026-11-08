@@ -266,6 +266,57 @@ describe('two adapters in one process', () => {
     ).rejects.toThrow(/different rules/)
   })
 
+  test('a p2p image reaches the turn with its address', async () => {
+    const mounted = await withFreePorts(async ([portA, portB]) => {
+      const ctx = new Context()
+      captureWarnings(ctx)
+      const sessions = new StubSessions(ctx, 0)
+      await ctx.plugin({
+        name: 'probe-services',
+        apply(scope: Context) {
+          scope.provide('credentials')
+          scope.set('credentials', credentials)
+          scope.provide('sessionController')
+          scope.set('sessionController', sessions)
+        },
+      })
+      const adapter = (instance: string, botName: string, peerInstance: string, port: number, peerPort: number) => ({
+        channel: instance,
+        botName,
+        transport: {
+          peers: [{ instance: peerInstance, secret: REF, url: `http://127.0.0.1:${peerPort}` }],
+          listen: { host: '127.0.0.1', port },
+        },
+      })
+      await ctx.plugin(registryPlugin)
+      const fork = await ctx.plugin(entry, {
+        adapters: [
+          adapter('inst-a', 'bot-a', 'inst-b', portA, portB),
+          adapter('inst-b', 'bot-b', 'inst-a', portB, portA),
+        ],
+      })
+      forks.push(fork)
+      return { sessions, portB }
+    })
+
+    const sent = await sendToPeer({
+      peer: { instance: 'inst-b', secret: REF, url: `http://127.0.0.1:${mounted.portB}` },
+      credentials,
+      to: 'bot-b',
+      body: 'look',
+      eventId: 'evt-media',
+      sender: 'bot-a',
+      instance: 'inst-a',
+      media: [['image', 'https://example.test/a.png']],
+    })
+    expect(sent).toMatchObject({ ok: true, duplicate: false })
+
+    await waitFor(() => mounted.sessions.prompted.length >= 1)
+    const body = bodyOf(mounted.sessions.prompted[0]?.text ?? '')
+    expect(body).toContain('[image url=https://example.test/a.png]')
+    expect(body).toContain('look')
+  })
+
   test('a peer without a url comes back as no_url instead of silence', async () => {
     const mounted = await withFreePorts(async ([portA, portB]) => {
       const ctx = new Context()
@@ -324,8 +375,7 @@ describe('two adapters in one process', () => {
       instance: 'inst-a',
     })
 
-    await waitFor(() => warnings.length > 0)
-    expect(warnings.some((line) => line.includes('no_url'))).toBe(true)
+    await waitFor(() => warnings.some((line) => line.includes('no_url')))
     expect(warnings.some((line) => line.includes('inst-b'))).toBe(true)
     expect(bodyOf(mounted.sessions.prompted[0]?.text ?? '')).toBe(INCOMING)
     expect(bodyOf(mounted.sessions.prompted[1]?.text ?? '')).toContain(INCOMING)

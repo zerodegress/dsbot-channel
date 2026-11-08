@@ -14,8 +14,10 @@ import { buildIdentity } from './identity.js'
 import type { IdentityGraph, MountedAccountSpace } from './identity.js'
 import { OwnRecent } from './own-recent.js'
 import { ContextBuffer, DEFAULT_CONTEXT_CHARS, DEFAULT_CONTEXT_MESSAGES, renderContext } from './context-buffer.js'
+import { mediaInline } from './media-line.js'
 import { provenanceLine } from './provenance.js'
 import type { ContextLimits } from './context-buffer.js'
+import type { CapabilitySet } from './adapter-status.js'
 import { ConfigError, validateConfig } from './config.js'
 import type { AdapterCheckSettings, AdapterHandle, ChannelAdapter, InboundMessage, InboundVerdict } from './contract.js'
 import { CHAIN_ID_MAX, GUIDANCE_MAX, REPLY_TARGET_MAX, REQUEST_ID_MAX, SESSION_KEY_MAX, tokenProblem } from './contract.js'
@@ -1111,8 +1113,8 @@ async function applyWith(ctx: Context, raw: unknown, options: ChannelDeps = {}):
     return found?.value
   }
 
-  /** One message as the turn reads it: the provenance line core writes, then the body. */
-  const turnLine = (one: InboundMessage): string => {
+  /** One message as the turn reads it: the provenance line core writes, then the body and its media. */
+  const turnLine = (one: InboundMessage, capabilities: CapabilitySet): string => {
     const header = provenanceLine({
       kind: one.source.kind,
       instance: one.source.instance,
@@ -1123,7 +1125,12 @@ async function applyWith(ctx: Context, raw: unknown, options: ChannelDeps = {}):
       authorKind: one.author.kind,
       replyTo: one.transport.isReply ? one.body.replyTo : null,
     })
-    return one.body.text.length === 0 ? header : `${header} ${one.body.text}`
+    const media = mediaInline(one.body.media, {
+      owner: { kind: one.source.kind, instance: one.source.instance },
+      capabilities,
+    })
+    const line = media.length === 0 ? one.body.text : one.body.text.length === 0 ? media : `${one.body.text} ${media}`
+    return line.length === 0 ? header : `${header} ${line}`
   }
 
   const runTurn = async (
@@ -1204,8 +1211,8 @@ async function applyWith(ctx: Context, raw: unknown, options: ChannelDeps = {}):
         },
         text:
           blocks.length === 0
-            ? [message, ...rest].map(turnLine).join('\n')
-            : `${blocks.join('\n')}\n\n${[message, ...rest].map(turnLine).join('\n')}`,
+            ? [message, ...rest].map((one) => turnLine(one, transport.capabilities)).join('\n')
+            : `${blocks.join('\n')}\n\n${[message, ...rest].map((one) => turnLine(one, transport.capabilities)).join('\n')}`,
       })
       if (turnRef.suppressed) {
         if (turnRef.declined === true) {
@@ -1509,7 +1516,10 @@ async function applyWith(ctx: Context, raw: unknown, options: ChannelDeps = {}):
               authorKind: message.author.kind,
               replyTo: message.transport.isReply ? message.body.replyTo : null,
               text: message.rawText,
-              media: message.body.media.map((one) => one.type),
+              media: mediaInline(message.body.media, {
+                owner: { kind: message.source.kind, instance: message.source.instance },
+                capabilities: transport.capabilities,
+              }),
             })
           }
           const verdict = mayTurn && pipeline !== undefined ? await pipeline.run(event) : undefined
@@ -1549,7 +1559,10 @@ async function applyWith(ctx: Context, raw: unknown, options: ChannelDeps = {}):
             authorKind: message.author.kind,
             replyTo: message.transport.isReply ? message.body.replyTo : null,
             text: message.rawText,
-            media: message.body.media.map((one) => one.type),
+            media: mediaInline(message.body.media, {
+              owner: { kind: message.source.kind, instance: message.source.instance },
+              capabilities: transport.capabilities,
+            }),
           })
         }
         if (!decision.allow) {

@@ -1,4 +1,4 @@
-import type { AuthorKind, MediaType, Scope } from './event-types.js'
+import type { AuthorKind, Scope } from './event-types.js'
 import { provenanceLine } from './provenance.js'
 
 /** Messages kept per conversation, and the budget their text may spend. */
@@ -27,7 +27,8 @@ export interface BufferedMessage {
   replyTo: string | null
   /** What the sender said — no adapter header — cut to `CONTEXT_LINE_MAX` on one line. */
   text: string
-  media: readonly MediaType[]
+  /** Pre-rendered placeholders, so an older message keeps the wording it arrived with. */
+  media: string
 }
 
 export interface ContextLimits {
@@ -55,7 +56,7 @@ export function contextLine(message: BufferedMessage): string {
     authorKind: message.authorKind,
     replyTo: message.replyTo,
   })
-  const media = message.media.map((type) => `[${type}]`).join(' ')
+  const media = message.media
   const said = message.text === '' ? media : media === '' ? message.text : `${message.text} ${media}`
   return said === '' ? `${who}:` : `${who}: ${said}`
 }
