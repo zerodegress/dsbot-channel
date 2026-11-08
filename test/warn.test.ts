@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest'
 import type { Context } from '@deepseek-ai/cordis'
-import { createWarn } from '../src/warn.js'
+import { createWarn } from '@dsbot-channel/core/warn.js'
 
 function contextWith(logger: unknown): Context {
   return { logger } as unknown as Context

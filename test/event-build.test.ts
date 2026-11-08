@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { buildEvent, chargeKey } from '../src/event-build.js'
-import type { EventInput } from '../src/event-types.js'
+import { buildEvent, chargeKey } from '@dsbot-channel/core/event-build.js'
+import type { EventInput } from '@dsbot-channel/core/event-types.js'
 
 const base = {
   source: { kind: 'onebot' as const, instance: 'onebot:10001', peer: null, scope: 'group' as const },

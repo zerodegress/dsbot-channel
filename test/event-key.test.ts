@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { contentHash, eventKey } from '../src/event-key.js'
+import { contentHash, eventKey } from '@dsbot-channel/core/event-key.js'
 
 describe('eventKey', () => {
   test('joins instance and platform message id', () => {

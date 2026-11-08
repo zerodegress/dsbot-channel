@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from 'vitest'
-import { buildPipeline, BuildError } from '../src/build-pipeline.js'
-import type { PipelineDeps } from '../src/build-pipeline.js'
-import { DEFAULT_PIPELINE } from '../src/pipeline-config.js'
+import { buildPipeline, BuildError } from '@dsbot-channel/core/build-pipeline.js'
+import type { PipelineDeps } from '@dsbot-channel/core/build-pipeline.js'
+import { DEFAULT_PIPELINE } from '@dsbot-channel/core/pipeline-config.js'
 
 const event = { kind: 'test', instance: 'inst-a', authorKind: 'person' as const, eventKey: 'peer-a:m1', scope: 'p2p' as const, mentioned: { self: false, others: false, all: false }, text: 'hello' }
 

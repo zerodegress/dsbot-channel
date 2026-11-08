@@ -37,6 +37,12 @@
       ],
       "@dsbot-channel/webhook/*": [
         "packages/webhook/src/*"
+      ],
+      "dsbot-channel": [
+        "src/index.ts"
+      ],
+      "@meta/*": [
+        "src/*"
       ]
     },
     "baseUrl": "."

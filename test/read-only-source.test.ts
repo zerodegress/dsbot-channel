@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
-import entry from '../src/index.js'
-import { defineAdapterPlugin } from '../src/adapter-registry.js'
-import { registryPlugin } from '../src/registry-plugin.js'
-import { buildListenerHealth, buildStatus, NO_MEDIA } from '../src/adapter-status.js'
-import type { AdapterPorts, ChannelAdapter, InboundMessage, InboundVerdict, SendResult } from '../src/contract.js'
-import { staticCredentials } from '../src/adapters/p2p/p2p-secrets.js'
+import entry from 'dsbot-channel'
+import { defineAdapterPlugin } from '@dsbot-channel/core/adapter-registry.js'
+import { registryPlugin } from '@meta/registry-plugin.js'
+import { buildListenerHealth, buildStatus, NO_MEDIA } from '@dsbot-channel/core/adapter-status.js'
+import type { AdapterPorts, ChannelAdapter, InboundMessage, InboundVerdict, SendResult } from '@dsbot-channel/core/contract.js'
+import { staticCredentials } from '@dsbot-channel/p2p/p2p-secrets.js'
 
 const REF = 'read-only-ref'
 const credentials = staticCredentials({ [REF]: 'shared-value' })

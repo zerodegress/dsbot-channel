@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { ChannelStats, countersOf } from '../src/channel-stats.js'
+import { ChannelStats, countersOf } from '@dsbot-channel/core/channel-stats.js'
 
 function stats(start = 1_000): { stats: ChannelStats; clock: (value: number) => void } {
   let now = start

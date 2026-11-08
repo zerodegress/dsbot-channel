@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { CHAIN_TTL_MS, ClosedChains } from '../src/chain-closer.js'
+import { CHAIN_TTL_MS, ClosedChains } from '@dsbot-channel/core/chain-closer.js'
 
 describe('a closed chain', () => {
   test('stays closed for every later message on the same chain', () => {

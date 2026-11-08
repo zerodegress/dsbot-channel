@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'vitest'
-import { BudgetLedger } from '../src/budget-ledger.js'
-import { TurnBilling } from '../src/turn-billing.js'
-import { InboundGate } from '../src/inbound-gate.js'
-import { SessionPipelines } from '../src/session-pipeline.js'
-import type { PipelineNodeSpec } from '../src/pipeline-config.js'
+import { BudgetLedger } from '@dsbot-channel/core/budget-ledger.js'
+import { TurnBilling } from '@dsbot-channel/core/turn-billing.js'
+import { InboundGate } from '@dsbot-channel/core/inbound-gate.js'
+import { SessionPipelines } from '@dsbot-channel/core/session-pipeline.js'
+import type { PipelineNodeSpec } from '@dsbot-channel/core/pipeline-config.js'
 
 const templateNodes = (): PipelineNodeSpec[] => [
   { id: 'noise', type: 'deny' },
@@ -14,7 +14,7 @@ const templateNodes = (): PipelineNodeSpec[] => [
   { id: 'judge', type: 'judge' },
   { id: 'prepare', type: 'prepare' },
 ]
-import type { PipelineEvent } from '../src/pipeline.js'
+import type { PipelineEvent } from '@dsbot-channel/core/pipeline.js'
 
 const LIMITS = { softLimit: 0.8, hardLimit: 1, capacity: 40 }
 

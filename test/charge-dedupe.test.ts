@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
-import { BudgetLedger, DEFAULT_BUDGET } from '../src/budget-ledger.js'
-import { TurnBilling } from '../src/turn-billing.js'
-import { createLedger } from '../src/budget-config.js'
+import { BudgetLedger, DEFAULT_BUDGET } from '@dsbot-channel/core/budget-ledger.js'
+import { TurnBilling } from '@dsbot-channel/core/turn-billing.js'
+import { createLedger } from '@dsbot-channel/core/budget-config.js'
 
 const limits = { softLimit: 0.8, hardLimit: 1, capacity: 1000 }
 const KEY = 'e1|bot-a|bot'

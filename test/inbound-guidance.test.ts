@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { InjectionLedger } from '../src/inbound-guidance.js'
+import { InjectionLedger } from '@dsbot-channel/core/inbound-guidance.js'
 
 describe('what a session is told about answering', () => {
   test('the same session is told once, so a run of messages is not repeated', () => {

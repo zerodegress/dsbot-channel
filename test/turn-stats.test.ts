@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { TurnStats } from '../src/turn-stats.js'
+import { TurnStats } from '@dsbot-channel/core/turn-stats.js'
 
 describe('what core counts about the turns it ran', () => {
   test('a fresh counter reports zeros, not missing fields', () => {

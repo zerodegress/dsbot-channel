@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { BudgetLedger, DEFAULT_BUDGET } from '../src/budget-ledger.js'
-import { TurnBilling } from '../src/turn-billing.js'
+import { BudgetLedger, DEFAULT_BUDGET } from '@dsbot-channel/core/budget-ledger.js'
+import { TurnBilling } from '@dsbot-channel/core/turn-billing.js'
 
 function ledger(capacity = 100, now?: () => number): BudgetLedger {
   return new BudgetLedger({ capacity, hardLimit: 1 }, DEFAULT_BUDGET, now)

@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'vitest'
-import { buildPipeline } from '../src/build-pipeline.js'
-import { ConfigError } from '../src/config.js'
-import { checkPipeline } from '../src/pipeline-config.js'
-import { compilePolicy } from '../src/policy-config.js'
-import type { PipelineEvent } from '../src/pipeline.js'
+import { buildPipeline } from '@dsbot-channel/core/build-pipeline.js'
+import { ConfigError } from '@dsbot-channel/core/config.js'
+import { checkPipeline } from '@dsbot-channel/core/pipeline-config.js'
+import { compilePolicy } from '@dsbot-channel/core/policy-config.js'
+import type { PipelineEvent } from '@dsbot-channel/core/pipeline.js'
 
 function event(text: string, peer?: string): PipelineEvent {
   const base = { kind: 'p2p', instance: 'peer-a', authorKind: 'person' as const, eventKey: 'peer-a:m1', scope: 'p2p' as const, mentioned: { self: false, others: false, all: false }, text }

@@ -6,12 +6,12 @@ import {
   createSendFile,
   createSendImage,
   createSendVoice,
-} from '../src/capability-tools.js'
-import { PushRouter } from '../src/push-tool.js'
-import type { PushChannel, PushRequest, PushSource } from '../src/push-tool.js'
-import type { CapabilitySet } from '../src/adapter-status.js'
-import { NO_MEDIA } from '../src/adapter-status.js'
-import type { HistoryInput, HistoryResult, SendResult } from '../src/contract.js'
+} from '@dsbot-channel/core/capability-tools.js'
+import { PushRouter } from '@dsbot-channel/core/push-tool.js'
+import type { PushChannel, PushRequest, PushSource } from '@dsbot-channel/core/push-tool.js'
+import type { CapabilitySet } from '@dsbot-channel/core/adapter-status.js'
+import { NO_MEDIA } from '@dsbot-channel/core/adapter-status.js'
+import type { HistoryInput, HistoryResult, SendResult } from '@dsbot-channel/core/contract.js'
 
 const channels: PushChannel[] = [
   { channel: 'p2p:a', botName: 'a' },

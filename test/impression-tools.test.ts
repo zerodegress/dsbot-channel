@@ -2,11 +2,11 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, test } from 'vitest'
-import { ImpressionStore } from '../src/impressions.js'
-import { createImpressionForget, createImpressionGet, createImpressionPut } from '../src/impression-tools.js'
-import type { ImpressionPorts } from '../src/impression-tools.js'
-import type { TurnRef } from '../src/control-tools.js'
-import { NO_TURN } from '../src/tool-errors.js'
+import { ImpressionStore } from '@dsbot-channel/core/impressions.js'
+import { createImpressionForget, createImpressionGet, createImpressionPut } from '@dsbot-channel/core/impression-tools.js'
+import type { ImpressionPorts } from '@dsbot-channel/core/impression-tools.js'
+import type { TurnRef } from '@dsbot-channel/core/control-tools.js'
+import { NO_TURN } from '@dsbot-channel/core/tool-errors.js'
 
 const AT = 1_700_000_000_000
 const DAY = 86_400_000

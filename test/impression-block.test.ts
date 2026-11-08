@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
-import { IMPRESSION_HEADER, pickImpressions, renderImpressionBlock } from '../src/impression-block.js'
-import { impressionId } from '../src/impressions.js'
-import type { Impression, ImpressionEvidence } from '../src/impressions.js'
+import { IMPRESSION_HEADER, pickImpressions, renderImpressionBlock } from '@dsbot-channel/core/impression-block.js'
+import { impressionId } from '@dsbot-channel/core/impressions.js'
+import type { Impression, ImpressionEvidence } from '@dsbot-channel/core/impressions.js'
 
 const AT = 1_700_000_000_000
 const DAY = 86_400_000

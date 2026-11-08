@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { OneBotAdapter } from '../src/adapters/onebot/adapter.js'
-import type { AdapterPorts, SendInput } from '../src/contract.js'
+import { OneBotAdapter } from '@dsbot-channel/onebot/adapter.js'
+import type { AdapterPorts, SendInput } from '@dsbot-channel/core/contract.js'
 
 let adapter: OneBotAdapter | undefined
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { parseOneBotConfig } from '../src/adapters/onebot/index.js'
+import { parseOneBotConfig } from '@dsbot-channel/onebot'
 
 function mount(transport: Record<string, unknown>) {
   return { kind: 'onebot', channel: 'inst-a', botName: 'bot-a', transport }

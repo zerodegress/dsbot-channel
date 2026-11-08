@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { BudgetLedger } from '../src/budget-ledger.js'
-import { usageSnapshot } from '../src/usage-view.js'
+import { BudgetLedger } from '@dsbot-channel/core/budget-ledger.js'
+import { usageSnapshot } from '@dsbot-channel/core/usage-view.js'
 
 const LIMITS = { softLimit: 0.8, hardLimit: 1, capacity: 40 }
 

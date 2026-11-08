@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import Schema from '@deepseek-ai/schemastery'
-import { ConfigError, validateConfig } from '../src/index.js'
+import { ConfigError, validateConfig } from 'dsbot-channel'
 
 const schema = Schema.object({ channels: Schema.array(Schema.string()).default([]) })
 

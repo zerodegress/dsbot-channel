@@ -3,7 +3,7 @@ import { createServer } from 'node:http'
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { WebSocket } from 'ws'
-import { ReverseLink } from '../src/adapters/onebot/ws-reverse.js'
+import { ReverseLink } from '@dsbot-channel/onebot/ws-reverse.js'
 
 interface Harness {
   port: number

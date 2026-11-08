@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
-import { buildPipeline } from '../src/build-pipeline.js'
-import type { PipelineDeps } from '../src/build-pipeline.js'
-import { checkPipeline } from '../src/pipeline-config.js'
+import { buildPipeline } from '@dsbot-channel/core/build-pipeline.js'
+import type { PipelineDeps } from '@dsbot-channel/core/build-pipeline.js'
+import { checkPipeline } from '@dsbot-channel/core/pipeline-config.js'
 
 const event = { kind: 'test', instance: 'inst-a', authorKind: 'person' as const, eventKey: 'peer-a:m1', scope: 'p2p' as const, mentioned: { self: false, others: false, all: false }, text: 'hello' }
 

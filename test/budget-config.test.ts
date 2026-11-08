@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { DEFAULT_HARD_LIMIT, createLedger } from '../src/budget-config.js'
+import { DEFAULT_HARD_LIMIT, createLedger } from '@dsbot-channel/core/budget-config.js'
 
 function spend(ledger: ReturnType<typeof createLedger>, points: number, session = 'p2p:peer-a'): void {
   ledger.reserve('bot-a', session, 'bot', points)

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { ContextBuffer, contextLine, oneLine, renderContext } from '../src/context-buffer.js'
-import type { BufferedMessage } from '../src/context-buffer.js'
+import { ContextBuffer, contextLine, oneLine, renderContext } from '@dsbot-channel/core/context-buffer.js'
+import type { BufferedMessage } from '@dsbot-channel/core/context-buffer.js'
 
 function msg(overrides: Partial<BufferedMessage> & { eventKey: string }): BufferedMessage {
   return {

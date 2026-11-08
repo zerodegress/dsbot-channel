@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import type { PipelineNodeSpec } from '../src/pipeline-config.js'
+import type { PipelineNodeSpec } from '@dsbot-channel/core/pipeline-config.js'
 
 const templateNodes = (): PipelineNodeSpec[] => [
   { id: 'noise', type: 'deny' },
@@ -10,7 +10,7 @@ const templateNodes = (): PipelineNodeSpec[] => [
   { id: 'judge', type: 'judge' },
   { id: 'prepare', type: 'prepare' },
 ]
-import { resolveAndCheck, resolvePipeline } from '../src/pipeline-scopes.js'
+import { resolveAndCheck, resolvePipeline } from '@dsbot-channel/core/pipeline-scopes.js'
 
 const ids = (nodes: readonly { id: string }[]): string[] => nodes.map((node) => node.id)
 

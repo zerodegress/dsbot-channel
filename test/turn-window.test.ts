@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { TurnWindows } from '../src/turn-window.js'
+import { TurnWindows } from '@dsbot-channel/core/turn-window.js'
 
 interface Timer {
   callback: () => void

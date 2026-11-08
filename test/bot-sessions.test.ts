@@ -2,7 +2,7 @@ import { mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, test } from 'vitest'
-import { SessionAnchor } from '../src/bot-sessions.js'
+import { SessionAnchor } from '@dsbot-channel/core/bot-sessions.js'
 
 const made: string[] = []
 const dirs = async (): Promise<string> => {

@@ -18,13 +18,13 @@ import {
   readImpressionsConfig,
   readImpressionsTurn,
   subjectFileName,
-} from '../src/impressions.js'
+} from '@dsbot-channel/core/impressions.js'
 import type {
   Impression,
   ImpressionEvidence,
   ImpressionFile,
   ImpressionFileInput,
-} from '../src/impressions.js'
+} from '@dsbot-channel/core/impressions.js'
 
 const BOT = 'bot-a'
 const AT = 1_700_000_000_000

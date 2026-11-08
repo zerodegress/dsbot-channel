@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { takeBatch } from '../src/turn-batch.js'
+import { takeBatch } from '@dsbot-channel/core/turn-batch.js'
 
 const queue = (sizes: readonly number[]) => sizes.map((chars, index) => ({ eventKey: `e${index + 1}`, chars }))
 

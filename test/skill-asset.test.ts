@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { Context } from '@deepseek-ai/cordis'
-import entry from '../src/index.js'
-import { registryPlugin } from '../src/registry-plugin.js'
-import { SKILL_DESCRIPTION, SKILL_NAME, skillPath } from '../src/skill-asset.js'
+import entry from 'dsbot-channel'
+import { registryPlugin } from '@meta/registry-plugin.js'
+import { SKILL_DESCRIPTION, SKILL_NAME, skillPath } from '@dsbot-channel/core/skill-asset.js'
 
 interface Registered {
   name: string

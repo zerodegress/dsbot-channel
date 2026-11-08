@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
-import { compileReply } from '../src/reply-config.js'
-import type { ReplyFacts } from '../src/reply-config.js'
-import { ConfigError } from '../src/config.js'
+import { compileReply } from '@dsbot-channel/core/reply-config.js'
+import type { ReplyFacts } from '@dsbot-channel/core/reply-config.js'
+import { ConfigError } from '@dsbot-channel/core/config.js'
 
 function facts(overrides: Partial<ReplyFacts> = {}): ReplyFacts {
   return {

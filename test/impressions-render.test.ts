@@ -2,8 +2,8 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
-import { ImpressionStore, impressionId } from '../src/impressions.js'
-import type { Impression } from '../src/impressions.js'
+import { ImpressionStore, impressionId } from '@dsbot-channel/core/impressions.js'
+import type { Impression } from '@dsbot-channel/core/impressions.js'
 import { waitFor } from './wait.js'
 
 const AT = 1_700_000_000_000

@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, test } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
-import entry from '../src/index.js'
-import { defineAdapterPlugin } from '../src/adapter-registry.js'
-import { registryPlugin } from '../src/registry-plugin.js'
-import { NO_MEDIA, buildListenerHealth, buildStatus } from '../src/adapter-status.js'
-import type { AdapterPorts, ChannelAdapter, InboundMessage, SendResult } from '../src/contract.js'
+import entry from 'dsbot-channel'
+import { defineAdapterPlugin } from '@dsbot-channel/core/adapter-registry.js'
+import { registryPlugin } from '@meta/registry-plugin.js'
+import { NO_MEDIA, buildListenerHealth, buildStatus } from '@dsbot-channel/core/adapter-status.js'
+import type { AdapterPorts, ChannelAdapter, InboundMessage, SendResult } from '@dsbot-channel/core/contract.js'
 
 const ports: AdapterPorts[] = []
 

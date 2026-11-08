@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { OwnRecent, OWN_RECENT_TTL_MS, OWN_RECENT_WINDOW } from '../src/own-recent.js'
+import { OwnRecent, OWN_RECENT_TTL_MS, OWN_RECENT_WINDOW } from '@dsbot-channel/core/own-recent.js'
 
 const clock = (start = 1_000) => {
   let at = start

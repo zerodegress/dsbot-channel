@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'vitest'
-import { registryPlugin } from '../src/registry-plugin.js'
+import { registryPlugin } from '@meta/registry-plugin.js'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
-import entry from '../src/index.js'
-import { staticCredentials } from '../src/adapters/p2p/p2p-secrets.js'
+import entry from 'dsbot-channel'
+import { staticCredentials } from '@dsbot-channel/p2p/p2p-secrets.js'
 
 const REF = 'p2p-secret-boundary'
 const credentials = staticCredentials({ [REF]: 'shared-value' })
@@ -117,7 +117,7 @@ describe('the transport block an old profile names', () => {
 
 describe('the package surface', () => {
   test('does not publish the p2p internals', async () => {
-    const entry = await import('../src/index.js')
+    const entry = await import('dsbot-channel')
     const internals = [
       'signEnvelope',
       'canonicalEnvelope',
@@ -150,7 +150,7 @@ describe('the package surface', () => {
   })
 
   test('still publishes what a host mounts the plugin with', async () => {
-    const entry = await import('../src/index.js')
+    const entry = await import('dsbot-channel')
     for (const name of ['apply', 'plugin', 'Config', 'defineAdapterPlugin', 'registryPlugin', 'buildEvent', 'Pipeline', 'buildStatus']) {
       expect(name in entry).toBe(true)
     }

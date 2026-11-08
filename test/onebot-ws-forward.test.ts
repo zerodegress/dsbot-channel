@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from 'vitest'
 import { WebSocketServer } from 'ws'
 import type { WebSocket } from 'ws'
 import type { AddressInfo } from 'node:net'
-import { ForwardLink } from '../src/adapters/onebot/ws-forward.js'
+import { ForwardLink } from '@dsbot-channel/onebot/ws-forward.js'
 
 interface Harness {
   url: string
