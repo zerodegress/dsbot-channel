@@ -197,7 +197,7 @@ describe('two adapters in one process', () => {
     expect(bodyOf(mounted.sessions.prompted[0]?.text ?? '').endsWith(' hello')).toBe(true)
     expect(bodyOf(mounted.sessions.prompted[0]?.text ?? '')).toBe(INCOMING)
     expect(mounted.sessions.prompted[0]?.requestId).toBe('evt-1')
-    expect(bodyOf(mounted.sessions.prompted[1]?.text ?? '').startsWith('[p2p:inst-b · p2p:inst-b · bot-b (bot)] ')).toBe(true)
+    expect(bodyOf(mounted.sessions.prompted[1]?.text ?? '').startsWith('[p2p:inst-b · p2p:inst-b · bot-b (bot) · reply:evt-1] ')).toBe(true)
     expect(bodyOf(mounted.sessions.prompted[1]?.text ?? '')).toContain(INCOMING)
 
     await waitFor(() => mounted.sessions.prompted.length === 2)

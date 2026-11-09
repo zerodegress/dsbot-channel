@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A p2p message that answers another reaches the turn as a reply: reply rules see it, and the provenance line names `reply:<id>`. `replyToMe` stays false, since a peer's quote does not prove who wrote the message it names.
 - A message whose adapter names no event class no longer reaches a matcher as `message.unknown`: the event carries no class, so a rule that names `event` does not match it.
 - `transport.imap.secure` must be a boolean: a profile that writes any other value now fails at mount with the field named, instead of silently treating the connection as secure.
 - After a channel turn settles, `no_reply`, `decline` and the `impression_*` tools refuse with a turn-scope error instead of acting on the turn that just ended.

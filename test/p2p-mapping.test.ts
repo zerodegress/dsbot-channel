@@ -55,17 +55,33 @@ describe('p2p event mapping', () => {
     expect(toP2PEvent(inbound).body.text).toBe('hello')
   })
 
-  test('a reply keeps its ids in the adapter metadata, not the body', () => {
+  test('a reply marks the event and names what it answers', () => {
     const event = toP2PEvent({ ...inbound, inReplyTo: 'e1', inReplyToExcerpt: 'what did you mean' })
 
     expect(event.body.text).toBe('hello')
+    expect(event.body.replyTo).toBe('e1')
+    expect(event.meta.transport.isReply).toBe(true)
     expect(event.meta.adapter).toMatchObject({ inReplyTo: 'e1', inReplyToExcerpt: 'what did you mean' })
   })
 
-  test('a reply with no excerpt still keeps the id it answers', () => {
+  test('a message that answers nothing carries no reply', () => {
+    const event = toP2PEvent(inbound)
+
+    expect(event.body.replyTo).toBeNull()
+    expect(event.meta.transport.isReply).toBe(false)
+  })
+
+  test('a reply does not change the event key', () => {
+    expect(toP2PEvent({ ...inbound, inReplyTo: 'e1' }).meta.derived.eventKey).toBe(
+      toP2PEvent(inbound).meta.derived.eventKey,
+    )
+  })
+
+  test('a reply with no excerpt still names the id it answers', () => {
     const event = toP2PEvent({ ...inbound, inReplyTo: 'e1' })
 
     expect(event.body.text).toBe('hello')
+    expect(event.body.replyTo).toBe('e1')
     expect(event.meta.adapter).toMatchObject({ inReplyTo: 'e1' })
   })
 
