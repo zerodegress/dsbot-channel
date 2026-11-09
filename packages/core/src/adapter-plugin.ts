@@ -1,6 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import Schema from '@deepseek-ai/schemastery'
-import { REGISTRY_SERVICE } from './adapter-registry.js'
+import { MOUNT_SERVICE, REGISTRY_SERVICE } from './adapter-registry.js'
 import type { AdapterRegistry } from './adapter-registry.js'
 import type { AdapterFactory, AdapterMount, RegisteredAdapter } from './adapter-registry.js'
 import { ConfigError } from './config.js'
@@ -48,7 +48,17 @@ export function makeAdapterPlugin(spec: AdapterPluginSpec) {
     }
     const transport = (config?.transport ?? {}) as Record<string, unknown>
     spec.check({ kind: spec.kind, channel, botName, transport })
-    registry.addInstance({ ...(config as unknown as RegisteredAdapter), kind: spec.kind, channel, botName, transport })
+    const instance: RegisteredAdapter = {
+      ...(config as unknown as RegisteredAdapter),
+      kind: spec.kind,
+      channel,
+      botName,
+      transport,
+      source: `${spec.name} plugin`,
+    }
+    const mount = ctx.get(MOUNT_SERVICE) as { add(one: RegisteredAdapter): void } | undefined
+    if (mount === undefined) registry.addInstance(instance)
+    else mount.add(instance)
   }
   const plugin = { name: spec.name, inject: [REGISTRY_SERVICE], Config: AdapterPluginConfig, apply }
   return { Config: AdapterPluginConfig, apply, plugin }

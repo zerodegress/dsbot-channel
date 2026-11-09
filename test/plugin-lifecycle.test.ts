@@ -315,7 +315,7 @@ describe('plugin lifecycle', () => {
     const ctx = await contextWithCredentials()
     const cfg = { adapters: [adapter(), adapter({ botName: 'bot-b' })] }
     await ctx.plugin(registryPlugin)
-    await expect(ctx.plugin(entry.default, cfg)).rejects.toThrow(/duplicate adapter channel/)
+    await expect(ctx.plugin(entry.default, cfg)).rejects.toThrow(/adapter_channel_duplicate/)
   })
 })
 

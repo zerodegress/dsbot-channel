@@ -22,11 +22,15 @@ export const apply = (ctx: Context, raw: unknown): Promise<void> => {
     if (registry === undefined) {
       throw new ConfigError('dsbot-channel found no adapter registry: mount "dsbot-channel/registry" before "dsbot-channel"', ['adapters'])
     }
-    for (const one of legacy) {
+    legacy.forEach((one, index) => {
       const item = (one ?? {}) as Record<string, unknown>
       const kind = typeof item.kind === 'string' ? item.kind : 'p2p'
-      registry.addInstance({ ...(item as unknown as RegisteredAdapter), kind })
-    }
+      registry.addInstance({
+        ...(item as unknown as RegisteredAdapter),
+        kind,
+        source: `adapters[${index}]`,
+      })
+    })
   }
   return applyWithSkill(ctx, rest, new URL('../assets/skill.md', import.meta.url))
 }

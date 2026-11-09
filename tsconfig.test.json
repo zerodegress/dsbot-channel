@@ -43,6 +43,9 @@
       ],
       "@meta/*": [
         "src/*"
+      ],
+      "dsbot-channel/legacy-config.js": [
+        "src/legacy-config.ts"
       ]
     },
     "baseUrl": "."

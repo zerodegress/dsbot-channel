@@ -53,6 +53,8 @@ export const MOUNT_SERVICE = 'dsbot-channel.mount'
 /** One adapter a plugin configured for itself: everything `AdapterConfig` carries except `kind` (the plugin fills it). */
 export interface RegisteredAdapter {
   kind: string
+  /** Who declared this instance, so a duplicate can name both sides. */
+  source?: string | undefined
   channel: string
   botName?: string | undefined
   anchor?: 'bot' | 'session' | undefined

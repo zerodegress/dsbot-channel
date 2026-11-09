@@ -862,9 +862,11 @@ function toAdapterConfig(one: RegisteredAdapter): AdapterConfig {
   if ((one as unknown as Record<string, unknown>).instance !== undefined) {
     throw new ConfigError('"instance" was merged into "channel"', [one.channel, 'instance'])
   }
+  const { source: _source, ...raw } = one as RegisteredAdapter & { source?: string }
+  void _source
   let validated: RawAdapterConfig
   try {
-    validated = validateConfig<RawAdapterConfig>(adapterSchema, one)
+    validated = validateConfig<RawAdapterConfig>(adapterSchema, raw)
   } catch (error) {
     if (error instanceof ConfigError && error.fields.includes('p2p')) {
       throw new ConfigError(
@@ -897,6 +899,18 @@ async function applyWith(
   }
   const config = readConfig(raw)
   const instanceRaw = registry.takeInstances()
+  const mountedBy = new Map<string, string>()
+  for (const one of instanceRaw) {
+    const source = one.source ?? 'a plugin instance'
+    const earlier = mountedBy.get(one.channel)
+    if (earlier !== undefined) {
+      throw new ConfigError(
+        `adapter_channel_duplicate: channel "${one.channel}" is declared twice (${earlier} and ${source})`,
+        [one.channel],
+      )
+    }
+    mountedBy.set(one.channel, source)
+  }
   const instanceConfigs = instanceRaw.map(toAdapterConfig)
   const mounts: AdapterConfig[] = [...instanceConfigs]
   const writtenRaw = [...instanceRaw]
@@ -1658,7 +1672,7 @@ async function applyWith(
     for (const sessions of runtimes.splice(0)) sessions.dispose()
     throw error
   }
-  const pendingMounts: AdapterConfig[] = []
+  const pendingMounts: { config: AdapterConfig; source: string }[] = []
   let assembling = false
   const assemblePending = async (): Promise<void> => {
     if (assembling) return
@@ -1667,17 +1681,16 @@ async function applyWith(
       for (;;) {
         const batch = pendingMounts.splice(0)
         if (batch.length === 0) break
-        for (const adapter of batch) {
-          const clash = channels.find((one) => one.config.channel === adapter.channel)
-          if (clash !== undefined) {
-            throw new ConfigError(
-              `adapter_channel_duplicate: "${adapter.channel}" is declared twice; a channel names one adapter instance`,
-              [adapter.channel],
-            )
-          }
+        for (const entry of batch) {
+          const earlier = mountedBy.get(entry.config.channel)
+          if (earlier === undefined) continue
+          throw new ConfigError(
+            `adapter_channel_duplicate: channel "${entry.config.channel}" is declared twice (${earlier} and ${entry.source})`,
+            [entry.config.channel],
+          )
         }
         const fresh = mountAdapters(
-          { ...effective, adapters: batch },
+          { ...effective, adapters: batch.map((entry) => entry.config) },
           settings,
           warn,
           registry,
@@ -1685,6 +1698,7 @@ async function applyWith(
           rawProfile.policy,
           roster,
         )
+        for (const entry of batch) mountedBy.set(entry.config.channel, entry.source)
         channels.push(...fresh)
         for (const one of fresh) reporting.add(one.adapter)
         await startChannels(fresh)
@@ -1697,7 +1711,16 @@ async function applyWith(
   ctx.provide(MOUNT_SERVICE)
   ctx.set(MOUNT_SERVICE, {
     add: (one: RegisteredAdapter) => {
-      pendingMounts.push(toAdapterConfig(one))
+      const config = toAdapterConfig(one)
+      const source = one.source ?? 'a plugin instance'
+      const earlier = mountedBy.get(config.channel) ?? pendingMounts.find((e) => e.config.channel === config.channel)?.source
+      if (earlier !== undefined) {
+        throw new ConfigError(
+          `adapter_channel_duplicate: channel "${config.channel}" is declared twice (${earlier} and ${source})`,
+          [config.channel],
+        )
+      }
+      pendingMounts.push({ config, source })
       void assemblePending()
     },
   })
