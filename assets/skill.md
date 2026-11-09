@@ -251,10 +251,10 @@ A `when` node decides by a Matcher: a match returns its `outcome`, no match pass
 | `mentioned` | `true` / `false` | this bot or everyone was named |
 | `replyToMe` | `true` / `false` | the message quotes something this bot sent on the same channel |
 | `ownRecent` | `true` / `false` | this bot has spoken here, the conversation has been quiet for less than ten minutes, and fewer than ten messages have arrived since |
-| `event` | a string or a list of strings | the transport class, the same name `events.turn` takes, e.g. `action.ci` |
+| `event` | a string or a list of strings | the transport class, the same name `events.turn` takes, e.g. `action.ci`; absent when the adapter names no class, and a rule naming `event` then never matches |
 | `action` | a string or a list of strings | the transport sub-action, e.g. `completed`; an event that names none never matches |
 
-At least one key is required and every key present must hold. A successful send by the bot resets `ownRecent` and a failed send does not; it expires after ten minutes without a message in the conversation, and a message in the conversation refreshes it. `replyToMe` is reported by the adapter, false when the transport carries no parent message id; both are false for non-message events. `event` and `action` compare the transport class and sub-action; a list matches any of its entries, and an event that carries no sub-action never matches `action`. A matcher with no key, an unknown key, both `in` and `notIn`, an empty list, a non-string class or a non-boolean flag fails the mount. A match records `when_allow` or `when_deny` under `reasons`; `pass` and a miss record nothing.
+At least one key is required and every key present must hold. A successful send by the bot resets `ownRecent` and a failed send does not; it expires after ten minutes without a message in the conversation, and a message in the conversation refreshes it. `replyToMe` is reported by the adapter, false when the transport carries no parent message id; both are false for non-message events. `event` and `action` compare the transport class and sub-action; a list matches any of its entries, and an event that carries no sub-action never matches `action`. An event whose adapter names no class carries no `event`, so a rule naming `event` does not match it. A matcher with no key, an unknown key, both `in` and `notIn`, an empty list, a non-string class or a non-boolean flag fails the mount. A match records `when_allow` or `when_deny` under `reasons`; `pass` and a miss record nothing.
 
 ```yaml
 config:

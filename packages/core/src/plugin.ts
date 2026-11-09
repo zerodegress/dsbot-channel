@@ -1461,13 +1461,13 @@ async function applyWith(
         if (chainConflict !== undefined) return { ok: false, code: 'chain_conflict', reason: chainConflict }
         const specs = pipelines.pipelineFor(adapter.botName, message.sessionKey)
         const kind = message.kind ?? 'message'
-        const eventClass = `${kind}.${message.event?.type ?? 'unknown'}`
+        const eventClass = message.event === undefined ? undefined : `${kind}.${message.event.type}`
         if (kind === 'message') ownRecent.touch(adapter.channel, message.sessionKey)
         const event: PipelineEvent = {
           eventKey: message.eventKey,
           kind: message.source.kind,
           instance: message.source.instance,
-          event: eventClass,
+          ...(eventClass === undefined ? {} : { event: eventClass }),
           ...(message.event?.subType === undefined ? {} : { action: message.event.subType }),
           scope: message.source.scope,
           mentioned: message.transport.mentioned,
@@ -1523,7 +1523,7 @@ async function applyWith(
             : undefined
         if (kind === 'meta') return { ok: true }
         if (kind !== 'message') {
-          const mayTurn = adapter.events?.turn?.includes(eventClass) === true
+          const mayTurn = eventClass !== undefined && adapter.events?.turn?.includes(eventClass) === true
           if (message.event?.postType !== 'message_sent') {
             runtime.context.record(`${adapter.botName}|${message.sessionKey}`, {
               eventKey: message.eventKey,
