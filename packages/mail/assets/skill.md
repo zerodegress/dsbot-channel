@@ -17,3 +17,4 @@
 
 A thread is a room keyed by its root: `mail:<thread-root>`; the root is the first `References` entry, else `In-Reply-To`, else the message's own `Message-ID`. An answer carries `In-Reply-To` and the whole `References` chain; a list message answers the list, a direct message answers its sender. HTML is read as text with scripts, styles and images dropped; an attachment is not passed to the model, only its name, type and size are recorded. The IMAP and SMTP links run through `imapflow` and `nodemailer`; the fields do not depend on them.
 
+`@dsbot-channel/mail` supplies this transport: mount it after `@dsbot-channel/core`, then add one `kind: mail` entry to the gateway's `adapters`.

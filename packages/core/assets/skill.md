@@ -1,6 +1,6 @@
 # dsbot-channel configuration
 
-Configure dsbot-channel adapter links and one optional judge provider. Every key is read at load; a key the plugin does not read fails the mount.
+Configure the gateway: adapter links, delivery, policy, pipeline and one optional judge provider. The transports come from `@dsbot-channel/p2p`, `@dsbot-channel/onebot`, `@dsbot-channel/webhook` and `@dsbot-channel/mail`, each mounted as its own plugin. Every key is read at load; a key the plugin does not read fails the mount.
 
 ## Adapter
 

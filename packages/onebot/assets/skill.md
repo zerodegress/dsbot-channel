@@ -22,3 +22,4 @@ One adapter accepts one connection in `ws-reverse`; a new connection for the sam
 
 An adapter whose `capabilities.outbound` is `false` is never written back: core does not call its `send` or `refuse`, and the `send_text` tool answers `unsupported` for it. Its turns still run, so a profile that lets such an adapter start turns needs a reply block that always chooses `tool`, or the mount fails.
 
+`@dsbot-channel/onebot` supplies this transport: mount it after `@dsbot-channel/core`, then add one `kind: onebot` entry to the gateway's `adapters`.

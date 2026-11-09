@@ -13,3 +13,4 @@
 
 `peers[].instance` is the peer's name, not this link's — this is the one place a name is not this adapter's `channel`. Two entries of one peer instance must reference different secrets.
 
+`@dsbot-channel/p2p` supplies this transport: mount it after `@dsbot-channel/core`, then add one `kind: p2p` entry to the gateway's `adapters`.
