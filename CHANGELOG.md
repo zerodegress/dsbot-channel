@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A `check_run`, a `check_suite` and a commit `status` now name their own facts in the turn: the check name or the status context, the state, the commit or branch, and a link. A field the payload omits does not appear.
 - The framework and transports now ship as five packages: `@dsbot-channel/core`, `@dsbot-channel/p2p`, `@dsbot-channel/onebot`, `@dsbot-channel/mail` and `@dsbot-channel/webhook`; `dsbot-channel` keeps the same exports and configuration surface.
 - A turn reads the media a message carries: each item prints inline as `[<type> name=… url=… handle=…]`, at most 16 print and the rest collapse into `[+N more]`; a handle prints only when this instance owns it and can send it back. The `[context]` block repeats the same lines for earlier messages.
 - `send_voice` sends one voice message from an http(s) url or a handle this instance received, exactly one of the two; a handle goes back only from the turn and to the channel that received it, and OneBot sends it as a record segment.
