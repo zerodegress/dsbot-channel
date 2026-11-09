@@ -30,11 +30,12 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: install the host under test
-        run: >-
-          pnpm add -Dw -E
-          @deepseek-ai/cordis@${{ matrix.cordis }}
-          @deepseek-ai/dsh-tools@${{ matrix.tools }}
-          @deepseek-ai/schemastery@${{ matrix.schemastery }}
+        run: |
+          pnpm pkg set \
+            "pnpm.overrides.@deepseek-ai/cordis=${{ matrix.cordis }}" \
+            "pnpm.overrides.@deepseek-ai/dsh-tools=${{ matrix.tools }}" \
+            "pnpm.overrides.@deepseek-ai/schemastery=${{ matrix.schemastery }}"
+          pnpm install --no-frozen-lockfile
       - run: pnpm build
       - run: pnpm test
       - run: pnpm -r --workspace-concurrency=1 typecheck
