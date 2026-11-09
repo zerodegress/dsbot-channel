@@ -913,7 +913,7 @@ async function applyWith(
   }
   const instanceConfigs = instanceRaw.map(toAdapterConfig)
   const mounts: AdapterConfig[] = [...instanceConfigs]
-  const writtenRaw = [...instanceRaw]
+  const writtenRaw: unknown[] = [...instanceRaw]
   const effective = { ...config, adapters: mounts }
   const warn = createWarn(ctx)
   const roster = await loadRoster(warn)
@@ -1015,15 +1015,18 @@ async function applyWith(
   checkPrepareSupport(bots, channels)
   const replyOf = (adapter: AdapterConfig): ReturnType<typeof compileReply> =>
     compileReply(mergeLayer(rawProfile.reply, written(adapter)?.reply, 'reply').merged)
-  for (const channel of channels) {
-    if (channel.adapter.capabilities.outbound !== false) continue
-    if ((channel.config.events?.turn ?? []).length === 0) continue
-    if (replyOf(channel.config).alwaysTool) continue
-    throw new ConfigError(
-      `adapter "${channel.config.channel}" writes no replies and starts turns, so its reply block must always choose "tool"`,
-      ['adapters', String(channel.index), 'reply'],
-    )
+  const checkReplyModes = (list: readonly MountedChannel[]): void => {
+    for (const channel of list) {
+      if (channel.adapter.capabilities.outbound !== false) continue
+      if ((channel.config.events?.turn ?? []).length === 0) continue
+      if (replyOf(channel.config).alwaysTool) continue
+      throw new ConfigError(
+        `adapter "${channel.config.channel}" writes no replies and starts turns, so its reply block must always choose "tool"`,
+        ['adapters', String(channel.index), 'reply'],
+      )
+    }
   }
+  checkReplyModes(channels)
   // A guard against a future edit to the notice text, not profile validation: the block is core-owned.
   if (TOOL_MODE_NOTICE.length > TOOL_MODE_NOTICE_MAX) {
     throw new ConfigError(`the tool-mode block is longer than ${TOOL_MODE_NOTICE_MAX} characters`, ['reply'])
@@ -1672,58 +1675,72 @@ async function applyWith(
     for (const sessions of runtimes.splice(0)) sessions.dispose()
     throw error
   }
-  const pendingMounts: { config: AdapterConfig; source: string }[] = []
-  let assembling = false
-  const assemblePending = async (): Promise<void> => {
-    if (assembling) return
-    assembling = true
-    try {
-      for (;;) {
-        const batch = pendingMounts.splice(0)
-        if (batch.length === 0) break
-        for (const entry of batch) {
-          const earlier = mountedBy.get(entry.config.channel)
-          if (earlier === undefined) continue
-          throw new ConfigError(
-            `adapter_channel_duplicate: channel "${entry.config.channel}" is declared twice (${earlier} and ${entry.source})`,
-            [entry.config.channel],
-          )
-        }
-        const fresh = mountAdapters(
-          { ...effective, adapters: batch.map((entry) => entry.config) },
-          settings,
-          warn,
-          registry,
-          () => undefined,
-          rawProfile.policy,
-          roster,
-        )
-        for (const entry of batch) mountedBy.set(entry.config.channel, entry.source)
-        channels.push(...fresh)
-        for (const one of fresh) reporting.add(one.adapter)
-        await startChannels(fresh)
-      }
-    } finally {
-      assembling = false
+  let starting: Promise<void> = Promise.resolve()
+  const startQueued = (list: readonly MountedChannel[]): void => {
+    starting = starting
+      .then(() => startChannels(list))
+      .catch((error: unknown) => {
+        warn(`dsbot-channel: an adapter mounted after the gateway could not start: ${String(error)}`)
+      })
+  }
+  // The gateway mounted before the adapters, so a late instance has to widen the bot scope it joined.
+  const refreshBots = (): void => {
+    const rebuilt = botScopes(effective, written, rawProfile.policy)
+    bots.clear()
+    for (const [name, facts] of rebuilt) bots.set(name, facts)
+    byBot.clear()
+    for (const channel of channels) {
+      if (!byBot.has(channel.config.botName)) byBot.set(channel.config.botName, channel)
     }
-    if (pendingMounts.length > 0) void assemblePending()
+    checkGuidance(channels)
+    checkPrepareSupport(bots, channels)
+  }
+  const addInstance = (one: RegisteredAdapter): void => {
+    const config = toAdapterConfig(one)
+    const source = one.source ?? 'a plugin instance'
+    const earlier = mountedBy.get(config.channel)
+    if (earlier !== undefined) {
+      throw new ConfigError(
+        `adapter_channel_duplicate: channel "${config.channel}" is declared twice (${earlier} and ${source})`,
+        [config.channel],
+      )
+    }
+    const index = mounts.length
+    const raw = one as unknown as Record<string, unknown>
+    // Refused before the commit, so a mount this context cannot serve leaves nothing behind.
+    const fresh = mountAdapters(
+      { ...effective, adapters: [config] },
+      settings,
+      warn,
+      registry,
+      (at) => (at === index ? raw : (writtenRaw[at] as Record<string, unknown> | undefined)),
+      rawProfile.policy,
+      roster,
+      index,
+    )
+    mounts.push(config)
+    writtenRaw.push(raw)
+    channels.push(...fresh)
+    mountedBy.set(config.channel, source)
+    for (const mounted of fresh) reporting.add(mounted.adapter)
+    try {
+      checkReplyModes(fresh)
+      refreshBots()
+    } catch (error) {
+      for (const mounted of fresh) reporting.delete(mounted.adapter)
+      mountedBy.delete(config.channel)
+      channels.splice(channels.length - fresh.length, fresh.length)
+      writtenRaw.pop()
+      mounts.pop()
+      refreshBots()
+      throw error
+    }
+    startQueued(fresh)
   }
   ctx.provide(MOUNT_SERVICE)
-  ctx.set(MOUNT_SERVICE, {
-    add: (one: RegisteredAdapter) => {
-      const config = toAdapterConfig(one)
-      const source = one.source ?? 'a plugin instance'
-      const earlier = mountedBy.get(config.channel) ?? pendingMounts.find((e) => e.config.channel === config.channel)?.source
-      if (earlier !== undefined) {
-        throw new ConfigError(
-          `adapter_channel_duplicate: channel "${config.channel}" is declared twice (${earlier} and ${source})`,
-          [config.channel],
-        )
-      }
-      pendingMounts.push({ config, source })
-      void assemblePending()
-    },
-  })
+  ctx.set(MOUNT_SERVICE, { add: addInstance })
+  // An instance queued while the gateway was still applying is mounted here instead of being lost.
+  for (const one of registry.takeInstances()) addInstance(one)
   ctx.provide('dsbot-channel.status')
   ctx.set('dsbot-channel.status', {
     snapshot: () => ({
@@ -1893,9 +1910,11 @@ function mountAdapters(
   written: (index: number) => Record<string, unknown> | undefined,
   globalPolicy: unknown,
   bots: readonly BotRecord[] | undefined,
+  offset = 0,
 ): MountedChannel[] {
   const seen = new Set<string>()
-  return config.adapters.map((adapter, index) => {
+  return config.adapters.map((adapter, position) => {
+    const index = offset + position
     if (seen.has(adapter.channel)) {
       throw new ConfigError(`duplicate adapter channel: ${adapter.channel}`, ['adapters', String(index), 'channel'])
     }

@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Each adapter plugin takes its own config: a `@dsbot-channel/p2p` entry carries `channel`, `botName` and the p2p `transport`, and `kind` is not written because the package is the kind. The gateway keeps the global defaults (`reply`, `turn`, `delivery`, `policy`) and the infrastructure (`pipeline.global`, `identity`, `impressions`, `skill`).
 - The gateway no longer carries an `adapters` list: every instance comes from the adapter plugin that mounts it, and core reads the registry. The compatibility shell `dsbot-channel` still reads the older `adapters` list and translates it once.
 - One adapter mounts more than once: each entry is an instance with its own `id` and `channel`; two entries with the same `channel` fail the mount and name both sources.
+- An adapter mounted after the gateway joins the bot scope and answers its turns, so mounting order no longer decides whether a channel can answer.
 
 ### Removed
 
