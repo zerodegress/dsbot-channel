@@ -35,9 +35,35 @@ dsh plugin --profile ds-bot add dsbot-channel
 
 ## 配置
 
-每个包都通过自己的 bundle patch 挂载；profile 不声明 adapter 就一直空闲。
+每个包都通过自己的 bundle patch 挂载。adapter 包自带 `config`：一条 patch entry 就是一个实例，`kind` 不写，包本身就是 kind。
+
+```yaml
+- id: dsbot-channel-p2p
+  name: '@dsbot-channel/p2p'
+  config:
+    channel: p2p:self
+    botName: self-bot
+    transport:
+      listen: { host: 127.0.0.1, port: 7123 }
+      peers: { peer-a: PEER_A_REFERENCE }
+```
+
+同一个 adapter 可以挂多份：每条 entry 独立 `id` 与 `channel`。
+
+```yaml
+- id: dsbot-channel-p2p-a
+  name: '@dsbot-channel/p2p'
+  config: { channel: p2p:a, botName: bot-a, transport: { listen: { host: 127.0.0.1, port: 7123 }, peers: { peer-b: PEER_B_REFERENCE } } }
+- id: dsbot-channel-p2p-b
+  name: '@dsbot-channel/p2p'
+  config: { channel: p2p:b, botName: bot-b, transport: { listen: { host: 127.0.0.1, port: 7124 }, peers: { peer-a: PEER_A_REFERENCE } } }
+```
+
+同一个 `channel` 声明两次会让挂载失败，并指出两个来源。网关只保留全局默认（`reply`、`turn`、`delivery`、`policy`）与基础设施（`pipeline.global`、`identity`、`impressions`、`skill`）。
 
 ## 适配
+
+兼容壳 `dsbot-channel` 仍读旧的 `adapters` 列表（已标废弃），这是唯一还读它的地方：
 
 ```yaml
 config:
@@ -53,14 +79,13 @@ config:
 
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
-| `kind` | `p2p` | `p2p`、`onebot`、`webhook`、`mail`，第三方传输用 `x-[a-z0-9-]+` |
+| `kind` | `p2p` | 仅旧列表：`p2p`、`onebot`、`webhook`、`mail`，第三方传输用 `x-[a-z0-9-]+` |
 | `channel` | required | 链路唯一名字，对端在线上也看到它 |
 | `botName` | off | 这条链路跟随的 Bot；`botName` 与 `session` 二选一 |
 | `transport` | required | 按 kind 的配置块，见「对端」「OneBot」「Webhook」与「邮件」 |
 | `session` | off | 一个已有会话，所有回合都跑在里面；`botName` 与 `session` 二选一 |
 | `model` | off | adapter 解析出的会话使用 `provider/model` |
 | `status` | `true` | 注册只读状态路由 |
-| `skill` | `true` | 宿主有 skills 服务时注册包内技能 |
 
 一个 adapter 的回合只锚定 `botName` 与 `session` 中的一个：两个都写或都不写，挂载失败。`botName` 跟随该 Bot 的当前段，每个回合都从宿主名册 `$DSH_HOME/bot/state.json` 读取（未设 `DSH_HOME` 时为 `~/.dsh/bot/state.json`），所以 Bot 换段后自动跟到新段。名字先按 name、再按 id 精确匹配，只有都不中时才忽略大小写，所以 `botName: seal` 能匹配名为 `Seal` 的记录；同一步命中多个条目时以 `session_ambiguous` 失败。配置里的 `botName` 就是对端寻址用的名字：入站 `p2p` 请求的 `to` 必须与它原样相等，出站回合的 `sender` 也原样发出，不会换成名册里的写法。名册不存在时静默沿用上次解析出的会话，没有可用会话时该回合以 `session_unresolved` 失败并只警告一次；名册读不出来时警告一次并沿用上次的会话，没有可用会话时该回合失败。`session` 钉住一个已有会话：挂载期与每个回合都会校验，Bot 已离开该段时为 `session_stale`，名册里没有该段时为 `session_unknown`。同一个 Bot 只能有一种锚定：钉住已被另一个 adapter 跟随的 Bot 的会话，挂载被拒；挂载时名册读不出来则回合以 `session_anchor_conflict` 失败。`cwd` 与 `agentPreset` 不是配置键：adapter 不再创建会话，写任一都会让挂载失败。adapter 的内部身份是 `botName`，钉住 `session` 时是 `channel`；钉住的 adapter 在挂载时定一次 wire 名——名册可读时取会话所属 Bot 的 `name`，读不到时取 `channel`——之后每个回合都用它校验入站 `to`、用它填出站 `sender`，Bot 换段也不改。同一 adapter 的回合串行执行，`model` 对每个解析出的会话只选一次。
 

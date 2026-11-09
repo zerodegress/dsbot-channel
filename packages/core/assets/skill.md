@@ -2,31 +2,9 @@
 
 Configure the gateway: adapter links, delivery, policy, pipeline and one optional judge provider. The transports come from `@dsbot-channel/p2p`, `@dsbot-channel/onebot`, `@dsbot-channel/webhook` and `@dsbot-channel/mail`, each mounted as its own plugin. Every key is read at load; a key the plugin does not read fails the mount.
 
-## Adapter
+## Gateway
 
-```yaml
-config:
-  adapters:
-    - kind: p2p
-      channel: p2p:self
-      botName: self-bot
-      transport:
-        listen: { host: 127.0.0.1, port: 7123 }
-        peers: { peer-a: PEER_A_REFERENCE }
-```
-
-`reply`, `turn`, `policy` and `delivery` may also be written at the top level; an adapter inherits every key it does not write and replaces the whole value of each key it writes, so an array is taken as written and not merged item by item. `pipeline` is a layer of its own: `global` nodes, `maxTurnMs`, `judgeTimeoutMs` and `judgePoints` at the top level, `inherit`, `remove`, `insert` and `override` on an adapter. `events` is read on the adapter only; `impressions` and `identity` only at the top level. The plugin status names the level that supplied each key under `config[].layers`.
-
-| Field | Default | Meaning |
-| --- | --- | --- |
-| `kind` | `p2p` | `p2p`, `onebot`, `webhook`, `mail`, or `x-[a-z0-9-]+` (third-party) |
-| `channel` | required | unique link name; peers see it on the wire |
-| `botName` | off | the bot this link follows; names `botName` or `session` |
-| `transport` | required | per-kind block below: `p2p`, `onebot`, `webhook` or `mail` |
-| `session` | off | one existing session every turn runs in; names `botName` or `session` |
-| `model` | off | `provider/model` of the session the adapter resolves |
-| `status` | `true` | register the read-only status route |
-| `skill` | `true` | register the packaged skill when the host has a skills service |
+The gateway's own config holds the global defaults (`reply`, `turn`, `delivery`, `policy`) and the infrastructure (`pipeline.global`, `identity`, `impressions`, `skill`), listed under Behaviour blocks below. An adapter's `channel`, `botName`, `transport` and any behaviour block it overrides are written on that adapter's plugin entry; the compatibility shell `dsbot-channel` also reads the older `adapters` list, where an entry carries `kind` as well.
 
 `channel` is the adapter's only name. `secret`, `accessToken` and judge `credential` are reference names in the host credentials service, not secrets. Paths are read as POSIX paths; Windows is not supported.
 

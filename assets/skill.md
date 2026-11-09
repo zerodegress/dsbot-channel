@@ -2,31 +2,9 @@
 
 Configure the gateway: adapter links, delivery, policy, pipeline and one optional judge provider. The transports come from `@dsbot-channel/p2p`, `@dsbot-channel/onebot`, `@dsbot-channel/webhook` and `@dsbot-channel/mail`, each mounted as its own plugin. Every key is read at load; a key the plugin does not read fails the mount.
 
-## Adapter
+## Gateway
 
-```yaml
-config:
-  adapters:
-    - kind: p2p
-      channel: p2p:self
-      botName: self-bot
-      transport:
-        listen: { host: 127.0.0.1, port: 7123 }
-        peers: { peer-a: PEER_A_REFERENCE }
-```
-
-`reply`, `turn`, `policy` and `delivery` may also be written at the top level; an adapter inherits every key it does not write and replaces the whole value of each key it writes, so an array is taken as written and not merged item by item. `pipeline` is a layer of its own: `global` nodes, `maxTurnMs`, `judgeTimeoutMs` and `judgePoints` at the top level, `inherit`, `remove`, `insert` and `override` on an adapter. `events` is read on the adapter only; `impressions` and `identity` only at the top level. The plugin status names the level that supplied each key under `config[].layers`.
-
-| Field | Default | Meaning |
-| --- | --- | --- |
-| `kind` | `p2p` | `p2p`, `onebot`, `webhook`, `mail`, or `x-[a-z0-9-]+` (third-party) |
-| `channel` | required | unique link name; peers see it on the wire |
-| `botName` | off | the bot this link follows; names `botName` or `session` |
-| `transport` | required | per-kind block below: `p2p`, `onebot`, `webhook` or `mail` |
-| `session` | off | one existing session every turn runs in; names `botName` or `session` |
-| `model` | off | `provider/model` of the session the adapter resolves |
-| `status` | `true` | register the read-only status route |
-| `skill` | `true` | register the packaged skill when the host has a skills service |
+The gateway's own config holds the global defaults (`reply`, `turn`, `delivery`, `policy`) and the infrastructure (`pipeline.global`, `identity`, `impressions`, `skill`), listed under Behaviour blocks below. An adapter's `channel`, `botName`, `transport` and any behaviour block it overrides are written on that adapter's plugin entry; the compatibility shell `dsbot-channel` also reads the older `adapters` list, where an entry carries `kind` as well.
 
 `channel` is the adapter's only name. `secret`, `accessToken` and judge `credential` are reference names in the host credentials service, not secrets. Paths are read as POSIX paths; Windows is not supported.
 
@@ -47,7 +25,8 @@ An adapter anchors its turns to exactly one of `botName` and `session`; both or 
 
 `peers[].instance` is the peer's name, not this link's — this is the one place a name is not this adapter's `channel`. Two entries of one peer instance must reference different secrets.
 
-`@dsbot-channel/p2p` supplies this transport: mount it after `@dsbot-channel/core`, then add one `kind: p2p` entry to the gateway's `adapters`.
+`@dsbot-channel/p2p` supplies this transport: mount it after `@dsbot-channel/core`, then write these fields under `transport` in this plugin's own `config`, beside `channel` and `botName`; `kind` is not written. Each entry is one instance, so the same package mounts twice with two different `channel` values.
+
 ### onebot transport
 
 | Field | Default | Meaning |
@@ -72,7 +51,8 @@ One adapter accepts one connection in `ws-reverse`; a new connection for the sam
 
 An adapter whose `capabilities.outbound` is `false` is never written back: core does not call its `send` or `refuse`, and the `send_text` tool answers `unsupported` for it. Its turns still run, so a profile that lets such an adapter start turns needs a reply block that always chooses `tool`, or the mount fails.
 
-`@dsbot-channel/onebot` supplies this transport: mount it after `@dsbot-channel/core`, then add one `kind: onebot` entry to the gateway's `adapters`.
+`@dsbot-channel/onebot` supplies this transport: mount it after `@dsbot-channel/core`, then write these fields under `transport` in this plugin's own `config`, beside `channel` and `botName`; `kind` is not written. Each entry is one instance, so the same package mounts twice with two different `channel` values.
+
 ### webhook transport
 
 | Field | Default | Meaning |
@@ -88,7 +68,8 @@ An adapter whose `capabilities.outbound` is `false` is never written back: core 
 
 An issue comment, a review comment, or a pull request review that carries a body runs a turn and the answer is posted as a comment on the issue. The turn text starts with `[github]` or `[forgejo]`, the repository and number, the author with `(person)` or `(bot)`, `event/action` and a link, then the comment itself; the text a policy matches on is still the comment. Events that are not comments, such as `issues`, `pull_request`, `push`, `release` and CI runs, are `action` events with a one line summary; they start no turn unless `events.turn` names the class (`action.push`, `action.ci`, …). Every `action` text starts with the dialect the request was signed with, `[github]` or `[forgejo]`, ahead of that summary. A `workflow_run` names the workflow, its state, the branch, the pull request and a link; a `check_run`, a `check_suite` and a commit `status` name their own name or context, state, commit or branch, and link. A failed signature is a 401 and never reaches the gateway, and a request that verifies but names no event header is a 400; a repeated delivery runs once.
 
-`@dsbot-channel/webhook` supplies this transport: mount it after `@dsbot-channel/core`, then add one `kind: webhook` entry to the gateway's `adapters`.
+`@dsbot-channel/webhook` supplies this transport: mount it after `@dsbot-channel/core`, then write these fields under `transport` in this plugin's own `config`, beside `channel` and `botName`; `kind` is not written. Each entry is one instance, so the same package mounts twice with two different `channel` values.
+
 ### mail transport
 
 | Field | Default | Meaning |
@@ -108,7 +89,8 @@ An issue comment, a review comment, or a pull request review that carries a body
 
 A thread is a room keyed by its root: `mail:<thread-root>`; the root is the first `References` entry, else `In-Reply-To`, else the message's own `Message-ID`. An answer carries `In-Reply-To` and the whole `References` chain; a list message answers the list, a direct message answers its sender. HTML is read as text with scripts, styles and images dropped; an attachment is not passed to the model, only its name, type and size are recorded. The IMAP and SMTP links run through `imapflow` and `nodemailer`; the fields do not depend on them.
 
-`@dsbot-channel/mail` supplies this transport: mount it after `@dsbot-channel/core`, then add one `kind: mail` entry to the gateway's `adapters`.
+`@dsbot-channel/mail` supplies this transport: mount it after `@dsbot-channel/core`, then write these fields under `transport` in this plugin's own `config`, beside `channel` and `botName`; `kind` is not written. Each entry is one instance, so the same package mounts twice with two different `channel` values.
+
 ### Behaviour blocks
 
 | Field | Default | Meaning |
