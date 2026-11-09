@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import entry from 'dsbot-channel'
+import { LegacyConfig } from 'dsbot-channel/legacy-config.js'
 import { registryPlugin } from '@meta/registry-plugin.js'
 import { Config, checkPipelineScopes } from '@dsbot-channel/core/plugin.js'
 import type { ChannelConfig } from '@dsbot-channel/core/plugin.js'
@@ -141,7 +142,7 @@ describe('the restrict fields of a budget node', () => {
 
 describe('a layer that inserts a budget node', () => {
   test('an adapter insert may carry the restrict fields', () => {
-    const config = validateConfig<ChannelConfig>(Config, {
+    const config = validateConfig<ChannelConfig>(LegacyConfig, {
       adapters: [
         adapter({
           policy: policyWith({ capacity: 100, restrictAt: 0.8 }),

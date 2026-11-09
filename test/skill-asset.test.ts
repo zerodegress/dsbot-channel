@@ -54,9 +54,9 @@ describe('the skill a profile carries', () => {
     const body = readFileSync(new URL('../assets/skill.md', import.meta.url), 'utf8')
     expect(registered[0]!.content).toBe(body)
     expect(createHash('sha256').update(body).digest('hex')).toBe(
-      '9a52d1a46cc011e0347bba0e36606a2dd82b3d161d09cd28f02de2fb177c8d7a',
+      '0d618bae6150a68f9e561899240f8c44e96687b35b85755df1041fb82061fffe',
     )
-    expect(body.trimEnd().split('\n')).toHaveLength(301)
+    expect(body.trimEnd().split('\n')).toHaveLength(283)
     expect(body).not.toContain(SKILL_ADAPTER_MARKER)
     expect(body.startsWith('# dsbot-channel configuration')).toBe(true)
     expect(body).toContain('## Judge provider')
@@ -67,8 +67,8 @@ describe('the skill a profile carries', () => {
       cwd: fileURLToPath(new URL('..', import.meta.url)),
       encoding: 'utf8',
     })
-    expect(out).toContain('301 lines')
-    expect(out).toContain('9a52d1a4')
+    expect(out).toContain('283 lines')
+    expect(out).toContain('0d618bae')
   })
 
   test('is not registered when the profile turns it off', async () => {

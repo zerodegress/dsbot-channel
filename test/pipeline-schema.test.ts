@@ -2,7 +2,8 @@ import { describe, expect, test } from 'vitest'
 import { registryPlugin } from '@meta/registry-plugin.js'
 import { Context } from '@deepseek-ai/cordis'
 import entry from 'dsbot-channel'
-import { Config, checkPipelineScopes, checkPipelineSettings } from '@dsbot-channel/core/plugin.js'
+import { LegacyConfig } from 'dsbot-channel/legacy-config.js'
+import { checkPipelineScopes, checkPipelineSettings } from '@dsbot-channel/core/plugin.js'
 import { checkPipeline } from '@dsbot-channel/core/pipeline-config.js'
 import type { ChannelConfig } from '@dsbot-channel/core/plugin.js'
 import { ConfigError, validateConfig } from '@dsbot-channel/core/config.js'
@@ -53,7 +54,7 @@ const adapter = (overrides: Record<string, unknown> = {}) => {
 
 const node = (id: string, type: string) => ({ id, type })
 
-const parsed = (config: unknown): ChannelConfig => (Config as (value: unknown) => ChannelConfig)(config)
+const parsed = (config: unknown): ChannelConfig => (LegacyConfig as (value: unknown) => ChannelConfig)(config)
 
 describe('the pipeline a profile declares', () => {
   test('a judge threshold is refused outside a judge node or the 0..1 range', () => {
@@ -150,11 +151,11 @@ describe('the pipeline a profile declares', () => {
 
   test('a pipeline is optional, and an empty one is not an error', async () => {
     const ctx = await mount({ adapters: [] })
-    expect(ctx.get('dsbot-channel.peers')).toBeUndefined()
+    expect(ctx.get('dsbot-channel.peers')).toEqual([])
   })
 
   test('a layer insert may carry the fields its node type owns', () => {
-    const config = validateConfig<ChannelConfig>(Config, {
+    const config = validateConfig<ChannelConfig>(LegacyConfig, {
       adapters: [
         adapter({
           pipeline: {

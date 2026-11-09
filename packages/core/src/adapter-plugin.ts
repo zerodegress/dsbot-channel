@@ -1,6 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import Schema from '@deepseek-ai/schemastery'
-import { AdapterRegistry, REGISTRY_SERVICE } from './adapter-registry.js'
+import { REGISTRY_SERVICE } from './adapter-registry.js'
+import type { AdapterRegistry } from './adapter-registry.js'
 import type { AdapterFactory, AdapterMount, RegisteredAdapter } from './adapter-registry.js'
 import { ConfigError } from './config.js'
 import { createWarn } from './warn.js'

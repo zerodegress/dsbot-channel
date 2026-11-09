@@ -279,7 +279,7 @@ describe('plugin lifecycle', () => {
     const ctx = await contextWithCredentials()
     await ctx.plugin(registryPlugin)
     const fork = await ctx.plugin(entry.default, { adapters: [] })
-    expect(ctx.get('dsbot-channel.peers')).toBeUndefined()
+    expect(ctx.get('dsbot-channel.peers')).toEqual([])
     await fork.dispose()
   })
 

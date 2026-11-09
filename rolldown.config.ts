@@ -6,6 +6,7 @@ export default defineConfig({
     registry: 'src/registry.ts',
     'system-one': 'src/system-one.ts',
     llm: 'src/llm.ts',
+    'legacy-config': 'src/legacy-config.ts',
   },
   platform: 'node',
   output: {

@@ -40,7 +40,11 @@
       "types": "./dist/llm.d.ts",
       "default": "./dist/llm.js"
     },
-    "./cordis.patch.yml": "./cordis.patch.yml"
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./legacy-config.js": {
+      "types": "./dist/legacy-config.d.ts",
+      "default": "./dist/legacy-config.js"
+    }
   },
   "files": [
     "dist",

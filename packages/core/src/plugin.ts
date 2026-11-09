@@ -176,31 +176,8 @@ const nodeSpecSchema = Schema.object({
 })
 
 
-const layerSchema = Schema.object({
-  inherit: Schema.string(),
-  remove: Schema.array(Schema.string()).default([]),
-  insert: Schema.array(
-    Schema.object({
-      id: Schema.string().required(),
-      type: Schema.string().required(),
-      after: Schema.string(),
-      before: Schema.string(),
-      allowAtLeast: Schema.number(),
-      belowThreshold: Schema.string(),
-      question: Schema.any(),
-      context: Schema.any(),
-      probability: Schema.number(),
-      outcome: Schema.string(),
-      restrictSkip: Schema.any(),
-      mayRestrict: Schema.boolean(),
-      test: Schema.any(),
-      when: Schema.any(),
-    }),
-  ).default([]),
-  override: Schema.dict(Schema.any()).default({}),
-})
 
-const adapterSchema = Schema.object({
+export const adapterSchema = Schema.object({
         kind: Schema.string().default('p2p'),
         channel: Schema.string().required(),
         botName: Schema.string(),
@@ -229,7 +206,7 @@ const adapterSchema = Schema.object({
             restrictAt: Schema.number(),
           }).default(undefined as never),
         }).default({}),
-        pipeline: (layerSchema as any).default(undefined),
+        pipeline: Schema.any(),
         events: Schema.object({ turn: Schema.array(Schema.string()).default([]) }).default({}),
         status: Schema.boolean().default(true),
         transport: Schema.any(),
@@ -882,7 +859,22 @@ export async function applyWithSkill(ctx: Context, raw: unknown, skillFile: URL)
 
 /** Fills the defaults a plugin-configured instance leaves out, so both paths mount the same way. */
 function toAdapterConfig(one: RegisteredAdapter): AdapterConfig {
-  const validated = validateConfig<RawAdapterConfig>(adapterSchema, one)
+  if ((one as unknown as Record<string, unknown>).instance !== undefined) {
+    throw new ConfigError('"instance" was merged into "channel"', [one.channel, 'instance'])
+  }
+  let validated: RawAdapterConfig
+  try {
+    validated = validateConfig<RawAdapterConfig>(adapterSchema, one)
+  } catch (error) {
+    if (error instanceof ConfigError && error.fields.includes('p2p')) {
+      throw new ConfigError(
+        `${error.message}; the transport block is now named "transport"`,
+        error.path,
+        error.fields,
+      )
+    }
+    throw error
+  }
   const normalized = normalizeConfig({ adapters: [validated] } as unknown as RawChannelConfig).adapters[0]!
   return { ...normalized, kind: one.kind }
 }
@@ -957,7 +949,7 @@ async function applyWith(
         maxChars?: number
       }
     | undefined
-  const declaredPipelines = pipelineScopesOf(config).map((scopes) => resolvePipeline(scopes).nodes)
+  const declaredPipelines = pipelineScopesOf(effective).map((scopes) => resolvePipeline(scopes).nodes)
   const declaresJudge = declaredPipelines.some((nodes) => nodes.some((node) => node.type === 'judge'))
   if (declaresJudge && (judgeService === undefined || typeof judgeService.judge !== 'function')) {
     throw new ConfigError(
