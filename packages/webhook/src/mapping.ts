@@ -309,6 +309,21 @@ function bodyOf(payload: Payload): { body: string; id: number; parent?: number; 
   }
 }
 
+/** The facts a comment names, on one line ahead of the body it carries. */
+function commentHeader(
+  input: MappingInput,
+  entity: Entity,
+  login: string,
+  authorKind: 'person' | 'bot',
+  action: string,
+  link: string | undefined,
+): string {
+  const subject = entity.number === undefined ? entity.full : `${entity.full}#${entity.number}`
+  const parts = [`[${input.dialect}] ${subject}`, `${login} (${authorKind})`, `${input.event}/${action}`]
+  if (link !== undefined) parts.push(link)
+  return parts.join(' \u00b7 ')
+}
+
 function messageOf(input: MappingInput, entity: Entity, action: string): InboundMessage {
   const payload = input.payload
   const found = bodyOf(payload)
@@ -319,6 +334,9 @@ function messageOf(input: MappingInput, entity: Entity, action: string): Inbound
   const parent = found.parent
   const mentioned = mentionsOf(body, input.config.login)
   const scoped = scopeOf(entity)
+  const authorKind = botOrPerson(input.config.bots, login, record(found.user)?.type)
+  const link = safeUrl(text(comment?.html_url) ?? text(record(payload.review)?.html_url), CI_FIELD_MAX)
+  const header = commentHeader(input, entity, login, authorKind, action, link)
   return {
     eventKey: eventKeyOf({ event: input.event, payload, delivery: input.delivery, entity, action: 'created' }),
     kind: 'message',
@@ -333,13 +351,9 @@ function messageOf(input: MappingInput, entity: Entity, action: string): Inbound
       peer: entity.number === undefined ? entity.full : `${entity.full}#${entity.number}`,
       scope: 'group',
     },
-    author: {
-      senderId: login,
-      kind: botOrPerson(input.config.bots, login, record(found.user)?.type),
-      personId: null,
-    },
+    author: { senderId: login, kind: authorKind, personId: null },
     rawText: body,
-    body: { text: body, media: [], replyTo: parent === undefined ? null : String(parent) },
+    body: { text: `${header}\n${body}`, media: [], replyTo: parent === undefined ? null : String(parent) },
     transport: {
       messageId: String(id),
       timestamp: 0,

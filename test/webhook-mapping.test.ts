@@ -38,7 +38,7 @@ describe('a webhook comment becomes a message', () => {
     expect(message.sessionKey).toBe('gh:acme/api#12')
     expect(message.replyTarget).toBe('gh:acme/api#12')
     expect(message.chainId).toBe('gh:acme/api#12')
-    expect(message.body.text).toBe('ping @acme-bot please')
+    expect(message.body.text).toBe('[github] acme/api#12 \u00b7 seal (person) \u00b7 issue_comment/created\nping @acme-bot please')
     expect(message.rawText).toBe('ping @acme-bot please')
     expect(message.eventKey).toBe('comment:77')
     expect(message.requestId).toBe('77')
@@ -264,7 +264,7 @@ describe('a webhook action becomes a one line event', () => {
     })
     if (!('message' in mapped)) throw new Error('expected a message')
     expect(mapped.message.kind).toBe('message')
-    expect(mapped.message.body.text).toBe('looks good')
+    expect(mapped.message.body.text).toBe('[forgejo] acme/api#4 \u00b7 seal (person) \u00b7 pull_request_comment/created\nlooks good')
     expect(mapped.message.sessionKey).toBe('gh:acme/api#4')
   })
 
@@ -322,7 +322,7 @@ describe('a webhook action becomes a one line event', () => {
     })
     if (!('message' in mapped)) throw new Error('expected a message')
     expect(mapped.message.kind).toBe('message')
-    expect(mapped.message.body.text).toBe('ship it')
+    expect(mapped.message.body.text).toBe('[forgejo] acme/api#4 \u00b7 seal (person) \u00b7 pull_request_approved/approved\nship it')
     expect(mapped.message.eventKey).toBe('review:93')
   })
 
@@ -427,8 +427,8 @@ describe('the dialect a delivery came from', () => {
     })
     if (!('message' in github) || !('message' in forgejo)) throw new Error('expected messages')
 
-    expect(github.message.body.text).toBe('hello there')
-    expect(forgejo.message.body.text).toBe('hello there')
+    expect(github.message.body.text).toBe('[github] acme/api#12 \u00b7 seal (person) \u00b7 issue_comment/created\nhello there')
+    expect(forgejo.message.body.text).toBe('[forgejo] acme/api#12 \u00b7 seal (person) \u00b7 issue_comment/created\nhello there')
     expect(github.message.adapter.dialect).toBe('github')
     expect(forgejo.message.adapter.dialect).toBe('forgejo')
   })
@@ -562,5 +562,63 @@ describe('a CI call names its own facts', () => {
     })
     if (!('message' in push)) throw new Error('expected a message')
     expect(push.message.body.text).toBe('[github] seal push acme/api: fix: the thing')
+  })
+})
+
+describe('a comment header names where it came from', () => {
+  test('a review comment names the repo, the number, the author, the class and the link', () => {
+    const mapped = map('pull_request_review_comment', {
+      action: 'created',
+      repository: repo,
+      pull_request: { number: 9, title: 'A lane' },
+      comment: {
+        id: 89,
+        body: 'one nit',
+        user: { login: 'reviewer', type: 'User' },
+        html_url: 'https://example.test/acme/api/pull/9#discussion_r89',
+      },
+      sender: { login: 'reviewer', type: 'User' },
+    })
+    if (!('message' in mapped)) throw new Error('expected a message')
+    expect(mapped.message.body.text).toBe(
+      '[github] acme/api#9 \u00b7 reviewer (person) \u00b7 pull_request_review_comment/created \u00b7 https://example.test/acme/api/pull/9#discussion_r89\none nit',
+    )
+    expect(mapped.message.rawText).toBe('one nit')
+  })
+
+  test('a repository level comment omits a number it does not have', () => {
+    const mapped = map('issue_comment', {
+      action: 'created',
+      repository: repo,
+      comment: { id: 90, body: 'hi', user: { login: 'seal', type: 'User' } },
+      sender: { login: 'seal', type: 'User' },
+    })
+    if (!('message' in mapped)) throw new Error('expected a message')
+    expect(mapped.message.body.text).toBe('[github] acme/api \u00b7 seal (person) \u00b7 issue_comment/created\nhi')
+  })
+
+  test('a link that is not http or https is left out of the header', () => {
+    const mapped = map('issue_comment', {
+      action: 'created',
+      repository: repo,
+      issue: { number: 3 },
+      comment: { id: 91, body: 'hi', user: { login: 'seal', type: 'User' }, html_url: 'javascript:alert(1)' },
+      sender: { login: 'seal', type: 'User' },
+    })
+    if (!('message' in mapped)) throw new Error('expected a message')
+    expect(mapped.message.body.text).toBe('[github] acme/api#3 \u00b7 seal (person) \u00b7 issue_comment/created\nhi')
+  })
+
+  test('mentions count from the comment, not from the header', () => {
+    const mapped = map('issue_comment', {
+      action: 'created',
+      repository: repo,
+      issue: { number: 3 },
+      comment: { id: 92, body: 'plain words', user: { login: 'seal', type: 'User' } },
+      sender: { login: 'seal', type: 'User' },
+    })
+    if (!('message' in mapped)) throw new Error('expected a message')
+    expect(mapped.message.transport.mentioned).toEqual({ self: false, others: false, all: false })
+    expect(mapped.message.body.text).toContain('seal (person)')
   })
 })
