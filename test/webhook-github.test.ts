@@ -51,8 +51,9 @@ interface MountOptions {
   policy?: Record<string, unknown>
 }
 
-async function mount(api: string, options: MountOptions = {}): Promise<{ ctx: Context; port: number; judged: () => number }> {
+async function mount(api: string, options: MountOptions = {}): Promise<{ ctx: Context; port: number; judged: () => number; prompted: string[] }> {
   let judged = 0
+  const prompted: string[] = []
   const ctx = new Context()
   await ctx.plugin({
     name: 'probe-services',
@@ -62,7 +63,8 @@ async function mount(api: string, options: MountOptions = {}): Promise<{ ctx: Co
       scope.provide('sessionController')
       scope.set('sessionController', {
         create: () => Promise.resolve({ sessionId: 'session-1' }),
-        prompt: (request: { sessionId: string }) => {
+        prompt: (request: { sessionId: string; content: readonly { text?: string }[] }) => {
+          prompted.push(request.content.map((part) => part.text ?? '').join(''))
           const emit = (event: unknown): void => {
             ctx.emit('session/event', { id: request.sessionId } as never, event as never)
           }
@@ -108,7 +110,7 @@ async function mount(api: string, options: MountOptions = {}): Promise<{ ctx: Co
   })
   contexts.push(ctx)
   const handles = ctx.get('dsbot-channel.peers') as { address: () => { port: number } }[]
-  return { ctx, port: handles[0]!.address().port, judged: () => judged }
+  return { ctx, port: handles[0]!.address().port, judged: () => judged, prompted }
 }
 
 function sign(raw: string): string {
@@ -385,5 +387,30 @@ describe('a webhook event authored by an account in bots', () => {
     expect(refused.status).toBe(202)
     expect(refused.text).toContain('bot-speaker')
     expect(turns.snapshot().started).toBe(0)
+  })
+})
+
+describe('the dialect a delivery came from', () => {
+  test('the turn text names it ahead of the summary', async () => {
+    const api = await apiStub()
+    const { port, prompted } = await mount(api.url, { events: { turn: ['action.push'] } })
+    const body = JSON.stringify({
+      repository: repo,
+      ref: 'refs/heads/main',
+      head_commit: { message: 'fix: the thing' },
+      sender: { login: 'seal', type: 'User' },
+    })
+
+    expect(
+      (
+        await post(port, body, {
+          'x-github-event': 'push',
+          'x-github-delivery': 'push-dialect-1',
+          'x-hub-signature-256': sign(body),
+        })
+      ).status,
+    ).toBe(200)
+    await waitFor(() => prompted.length === 1, 'the push turn')
+    expect(prompted[0]).toContain('[github] seal push acme/api: fix: the thing')
   })
 })

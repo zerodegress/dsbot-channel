@@ -89,8 +89,8 @@ describe('a webhook action becomes a one line event', () => {
     expect(message.kind).toBe('action')
     expect(message.event).toEqual({ postType: 'issues', type: 'issues', subType: 'opened' })
     expect(classOf(message)).toBe('action.issues')
-    expect(message.body.text).toBe('seal opened issue acme/api#12: Fix the parser')
-    expect(message.rawText).toBe(message.body.text)
+    expect(message.body.text).toBe('[github] seal opened issue acme/api#12: Fix the parser')
+    expect(message.rawText).toBe('seal opened issue acme/api#12: Fix the parser')
     expect(message.eventKey).toBe('issue:acme/api#12:opened:2026-01-02T03:04:05Z')
     expect(message.sessionKey).toBe('gh:acme/api#12')
     expect(message.transport.mentioned).toEqual({ self: false, others: false, all: false })
@@ -108,7 +108,7 @@ describe('a webhook action becomes a one line event', () => {
     expect(classOf(mapped.message)).toBe('action.push')
     expect(mapped.message.sessionKey).toBe('gh:acme/api')
     expect(mapped.message.eventKey).toBe('push:acme/api:abc123')
-    expect(mapped.message.body.text).toBe('seal push acme/api: fix: the thing')
+    expect(mapped.message.body.text).toBe('[github] seal push acme/api: fix: the thing')
   })
 
   test('another event keeps its own class', () => {
@@ -185,9 +185,11 @@ describe('a webhook action becomes a one line event', () => {
     expect(message.kind).toBe('action')
     expect(message.event).toMatchObject({ postType: 'workflow_run', type: 'ci' })
     expect(message.body.text).toBe(
+      '[github] seal workflow_run acme/api "ci" completed/success on main https://example.test/acme/api/actions/runs/123',
+    )
+    expect(message.rawText).toBe(
       'seal workflow_run acme/api "ci" completed/success on main https://example.test/acme/api/actions/runs/123',
     )
-    expect(message.rawText).toBe(message.body.text)
     expect(message.eventKey).toContain('run:acme/api:123:1:success')
     const again = workflowRun()
     if (!('message' in again)) throw new Error('expected a message')
@@ -198,7 +200,7 @@ describe('a webhook action becomes a one line event', () => {
     const mapped = workflowRun({ conclusion: 'failure', head_branch: 'fix/host-b' })
     if (!('message' in mapped)) throw new Error('expected a message')
     expect(mapped.message.body.text).toBe(
-      'seal workflow_run acme/api "ci" completed/failure on fix/host-b https://example.test/acme/api/actions/runs/123',
+      '[github] seal workflow_run acme/api "ci" completed/failure on fix/host-b https://example.test/acme/api/actions/runs/123',
     )
   })
 
@@ -224,19 +226,19 @@ describe('a webhook action becomes a one line event', () => {
     if (!('message' in script) || !('message' in file)) throw new Error('expected messages')
     expect(script.message.body.text).not.toContain('javascript:')
     expect(file.message.body.text).not.toContain('file:')
-    expect(script.message.body.text).toBe('seal workflow_run acme/api "ci" completed/success on main')
+    expect(script.message.body.text).toBe('[github] seal workflow_run acme/api "ci" completed/success on main')
   })
 
   test('a link over the line limit is left out whole, never cut in half', () => {
     const mapped = workflowRun({ html_url: `https://example.test/${'a'.repeat(300)}` })
     if (!('message' in mapped)) throw new Error('expected a message')
-    expect(mapped.message.body.text).toBe('seal workflow_run acme/api "ci" completed/success on main')
+    expect(mapped.message.body.text).toBe('[github] seal workflow_run acme/api "ci" completed/success on main')
   })
 
   test('a link that cannot be parsed is left out too', () => {
     const mapped = workflowRun({ html_url: 'not a url' })
     if (!('message' in mapped)) throw new Error('expected a message')
-    expect(mapped.message.body.text).toBe('seal workflow_run acme/api "ci" completed/success on main')
+    expect(mapped.message.body.text).toBe('[github] seal workflow_run acme/api "ci" completed/success on main')
   })
 
   test('a run still going names its status and no conclusion', () => {
@@ -380,5 +382,54 @@ describe('the adapter payload stays inside the core limit', () => {
   test('a small payload is kept whole', () => {
     const meta = { event: 'push', payload: { ref: 'main' } }
     expect(fitAdapterMeta(meta, 8192)).toEqual(meta)
+  })
+})
+
+describe('the dialect a delivery came from', () => {
+  const push = {
+    repository: repo,
+    ref: 'refs/heads/main',
+    after: 'abc123',
+    head_commit: { id: 'abc123', message: 'fix: the thing' },
+    sender: { login: 'seal', type: 'User' },
+  }
+
+  const commentDelivery = {
+    action: 'created',
+    repository: repo,
+    issue,
+    comment: comment(),
+    sender: { login: 'seal', type: 'User' },
+  }
+
+  test('an action names it ahead of a summary that stays the same', () => {
+    const github = map('push', push)
+    const forgejo = mapWebhook({ dialect: 'forgejo', event: 'push', delivery: 'd-1', payload: push, config })
+    if (!('message' in github) || !('message' in forgejo)) throw new Error('expected messages')
+
+    expect(github.message.body.text).toBe('[github] seal push acme/api: fix: the thing')
+    expect(forgejo.message.body.text).toBe('[forgejo] seal push acme/api: fix: the thing')
+    expect(github.message.rawText).toBe('seal push acme/api: fix: the thing')
+    expect(forgejo.message.rawText).toBe(github.message.rawText)
+    expect(github.message.eventKey).toBe(forgejo.message.eventKey)
+    expect(github.message.adapter.dialect).toBe('github')
+    expect(forgejo.message.adapter.dialect).toBe('forgejo')
+  })
+
+  test('a comment carries the dialect in adapter meta and keeps its text', () => {
+    const github = map('issue_comment', commentDelivery)
+    const forgejo = mapWebhook({
+      dialect: 'forgejo',
+      event: 'issue_comment',
+      delivery: 'd-1',
+      payload: commentDelivery,
+      config,
+    })
+    if (!('message' in github) || !('message' in forgejo)) throw new Error('expected messages')
+
+    expect(github.message.body.text).toBe('hello there')
+    expect(forgejo.message.body.text).toBe('hello there')
+    expect(github.message.adapter.dialect).toBe('github')
+    expect(forgejo.message.adapter.dialect).toBe('forgejo')
   })
 })
