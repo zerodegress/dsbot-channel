@@ -54,7 +54,7 @@ describe('the skill a profile carries', () => {
     const body = readFileSync(new URL('../assets/skill.md', import.meta.url), 'utf8')
     expect(registered[0]!.content).toBe(body)
     expect(createHash('sha256').update(body).digest('hex')).toBe(
-      'c57aed23497883b767e486005c5a5c09aa5b0212a72086996a90a7e9cf6da068',
+      '73fd1412c49a3fdd4e600ddc6db45d481263f91d1c6616460b0b7bc7a832e0ff',
     )
     expect(body.trimEnd().split('\n')).toHaveLength(297)
     expect(body).not.toContain(SKILL_ADAPTER_MARKER)
@@ -68,7 +68,7 @@ describe('the skill a profile carries', () => {
       encoding: 'utf8',
     })
     expect(out).toContain('297 lines')
-    expect(out).toContain('c57aed23')
+    expect(out).toContain('73fd1412')
   })
 
   test('is not registered when the profile turns it off', async () => {
