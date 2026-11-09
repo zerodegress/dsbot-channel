@@ -445,7 +445,7 @@ config:
 
 ## 身份与印象库
 
-`identity` 是顶层块，含 `people` 与 `bots` 两个列表。每个节点是 `{ id, accounts: [{ kind, instance, accountId }] }`；节点 id 与账号都只能出现一次，`accounts` 不能为空。内置 kind 的账号必须指向已挂载的实例，已配置的 p2p 对端也算；第三方 kind 只警告。解析到的账号会被写入 `author.personId`。
+`identity` 是顶层块，含 `people` 与 `bots` 两个列表。每个节点是 `{ id, accounts: [{ kind, instance, accountId }] }`；节点 id 与账号都只能出现一次，`accounts` 不能为空。内置 kind 的账号可以指向稍后才挂上的实例：校验推迟到首个请求前的装配阶段，那时仍找不到就以同样的 `ConfigError` 报错；绑定保留，实例一挂上就生效。已配置的 p2p 对端也算；第三方 kind 只警告。解析到的账号会被写入 `author.personId`。
 
 `impressions.dir` 是笔记根目录的绝对路径，不配它印象库就关闭。`impressions.import` 在挂载时为每个 bot 跑一次：`{ path, as: { personId } }` 或 `{ path, as: { groupKey } }`；`path` 必须是绝对路径，`personId` 必须是已声明的人、不能是 bot，`groupKey` 是已挂载通道上群会话的 `<channel>|<sessionKey>`。它只读 bullet 行，放不下的会警告但不挡挂载；再跑一次不会新增任何记录。
 

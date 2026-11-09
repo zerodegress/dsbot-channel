@@ -445,7 +445,7 @@ config:
 
 ## Identity and impressions
 
-`identity` is a top-level block with `people` and `bots` lists. Each node is `{ id, accounts: [{ kind, instance, accountId }] }`. A node id and an account may each appear once; `accounts` may not be empty. A built-in account must name an instance that is mounted, and a configured p2p peer counts; a third-party kind is only warned about. An account that resolves fills `author.personId`.
+`identity` is a top-level block with `people` and `bots` lists. Each node is `{ id, accounts: [{ kind, instance, accountId }] }`. A node id and an account may each appear once; `accounts` may not be empty. A built-in account may name an instance that mounts later: the check runs in the assembly before the first request and fails with the same `ConfigError` when it is still missing, and the binding takes effect once the instance mounts. A configured p2p peer counts; a third-party kind is only warned about. An account that resolves fills `author.personId`.
 
 `impressions.dir` is an absolute notes root; the library is off without it. `impressions.import` runs once per bot at mount: `{ path, as: { personId } }` or `{ path, as: { groupKey } }`, where `path` is absolute, `personId` must be a declared person and not a bot, and `groupKey` is `<channel>|<sessionKey>` for a group session on a mounted channel. It reads bullet lines only, warns about what it cannot place without blocking the mount, and a second run adds nothing.
 
