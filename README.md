@@ -82,6 +82,7 @@ config:
 | `kind` | `p2p` | old list only: `p2p`, `onebot`, `webhook`, `mail`, or `x-[a-z0-9-]+` for a third-party transport |
 | `channel` | required | unique link name; peers see it on the wire |
 | `botName` | off | the bot this link follows; an adapter names `botName` or `session` |
+| `anchor` | `bot` | `bot` follows the Bot's current segment; `session` pins the session named by `session` |
 | `transport` | required | per-kind block; see Peers, OneBot, Webhook and Email |
 | `session` | off | one existing session every turn runs in; an adapter names `botName` or `session` |
 | `model` | off | `provider/model` for the session the adapter resolves |

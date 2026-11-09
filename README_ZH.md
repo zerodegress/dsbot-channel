@@ -82,6 +82,7 @@ config:
 | `kind` | `p2p` | 仅旧列表：`p2p`、`onebot`、`webhook`、`mail`，第三方传输用 `x-[a-z0-9-]+` |
 | `channel` | required | 链路唯一名字，对端在线上也看到它 |
 | `botName` | off | 这条链路跟随的 Bot；`botName` 与 `session` 二选一 |
+| `anchor` | `bot` | `bot` 跟随 Bot 当前段；`session` 钉住 `session` 指定的会话 |
 | `transport` | required | 按 kind 的配置块，见「对端」「OneBot」「Webhook」与「邮件」 |
 | `session` | off | 一个已有会话，所有回合都跑在里面；`botName` 与 `session` 二选一 |
 | `model` | off | adapter 解析出的会话使用 `provider/model` |
