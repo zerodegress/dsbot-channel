@@ -17,7 +17,8 @@ export const apply = (ctx: Context, raw: unknown): Promise<void> => {
   const legacy = profile.adapters
   const rest = { ...profile }
   delete rest.adapters
-  if (Array.isArray(legacy) && legacy.length > 0) {
+  const fromList = Array.isArray(legacy) && legacy.length > 0
+  if (fromList) {
     const registry = ctx.get(REGISTRY_SERVICE) as AdapterRegistry | undefined
     if (registry === undefined) {
       throw new ConfigError('dsbot-channel found no adapter registry: mount "dsbot-channel/registry" before "dsbot-channel"', ['adapters'])
@@ -32,7 +33,12 @@ export const apply = (ctx: Context, raw: unknown): Promise<void> => {
       })
     })
   }
-  return applyWithSkill(ctx, rest, new URL('../assets/skill.md', import.meta.url))
+  return applyWithSkill(
+    ctx,
+    rest,
+    new URL('../assets/skill.md', import.meta.url),
+    fromList ? { legacy: true } : {},
+  )
 }
 export const plugin = { name, inject, apply }
 export default plugin

@@ -144,6 +144,7 @@ function checkCrossReference(
   path: readonly (string | number)[],
   mounted: readonly MountedAccountSpace[],
   warn: (message: string) => void,
+  defer: ((error: ConfigError) => void) | undefined,
 ): void {
   if (account.kind !== 'p2p' && account.kind !== 'onebot') {
     // A third-party kind names its instances however it likes; we cannot check that namespace.
@@ -159,18 +160,27 @@ function checkCrossReference(
   if (known.includes(account.instance)) return
   const where = account.kind === 'p2p' ? 'instances and configured peers' : 'instances'
   const listed = known.length === 0 ? 'none' : known.join(', ')
-  fail(
+  const error = new ConfigError(
     `identity account ${describe(account)} names an instance of kind "${account.kind}" that is mounted nowhere; ` +
       `known ${where}: ${listed}`,
-    path,
+    [...path],
   )
+  if (defer !== undefined) {
+    defer(error)
+    return
+  }
+  throw error
 }
 
 /** Reads the global `identity` block, refusing anything a later reader would have to guess at. */
+/** Hands a missing-instance error to the caller instead of throwing, for a mount that may still arrive. */
+export type IdentityDefer = (error: ConfigError) => void
+
 export function buildIdentity(
   raw: unknown,
   mounted: readonly MountedAccountSpace[] = [],
   warn: (message: string) => void = () => undefined,
+  defer: IdentityDefer | undefined = undefined,
 ): IdentityGraph {
   if (raw === undefined) return EMPTY_IDENTITY
   const root = record(raw, [])
@@ -210,7 +220,7 @@ export function buildIdentity(
   for (const [nodeIndex, node] of nodes.entries()) {
     const field = node.kind === 'bot' ? 'bots' : 'people'
     node.accounts.forEach((account, accountIndex) => {
-      checkCrossReference(account, [field, nodeIndex, 'accounts', accountIndex], mounted, warn)
+      checkCrossReference(account, [field, nodeIndex, 'accounts', accountIndex], mounted, warn, defer)
       const key = keyOf(account)
       const claimed = owner.get(key)
       if (claimed !== undefined) {

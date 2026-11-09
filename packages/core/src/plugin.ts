@@ -846,6 +846,8 @@ interface ChannelDeps {
   now?: (() => number) | undefined
   setTimer?: ((callback: () => void, ms: number) => unknown) | undefined
   clearTimer?: ((handle: unknown) => void) | undefined
+  /** The compatibility shell mounted its own `adapters` list, so every instance is here at apply. */
+  legacy?: boolean | undefined
 }
 
 export async function apply(ctx: Context, raw: unknown): Promise<void> {
@@ -853,8 +855,13 @@ export async function apply(ctx: Context, raw: unknown): Promise<void> {
 }
 
 /** Applies the plugin with a skill body the caller resolved, such as the assembled meta file. */
-export async function applyWithSkill(ctx: Context, raw: unknown, skillFile: URL): Promise<void> {
-  return applyWith(ctx, raw, {}, skillFile)
+export async function applyWithSkill(
+  ctx: Context,
+  raw: unknown,
+  skillFile: URL,
+  options: ChannelDeps = {},
+): Promise<void> {
+  return applyWith(ctx, raw, options, skillFile)
 }
 
 /** Fills the defaults a plugin-configured instance leaves out, so both paths mount the same way. */
@@ -1006,7 +1013,30 @@ async function applyWith(
     }
   }
   // Parsed after the adapters so a binding can be checked against instances that really exist.
-  const identity = buildIdentity(config.identity, accountSpaces(channels), warn)
+  const identityPending = new Map<string, ConfigError>()
+  const readIdentity = (defer: boolean): IdentityGraph => {
+    identityPending.clear()
+    return buildIdentity(
+      config.identity,
+      accountSpaces(channels),
+      warn,
+      defer
+        ? (error) => {
+            identityPending.set(error.path.join('.'), error)
+          }
+        : undefined,
+    )
+  }
+  let identity = readIdentity(options.legacy !== true)
+  let identitySettled = false
+  // The gateway may mount before its adapters, so a missing instance is refused before the first request.
+  const ensureMounted = (): void => {
+    if (identitySettled) return
+    identity = readIdentity(true)
+    const first = identityPending.values().next().value
+    if (first !== undefined) throw first
+    identitySettled = true
+  }
   const impressionsConfig = readImpressionsConfig(config.impressions)
   if (impressionsConfig?.import !== undefined) {
     checkImportSubject(impressionsConfig.import, identity, channels, warn)
@@ -1442,6 +1472,7 @@ async function applyWith(
       replaced: { warned: false },
     }
     const onMessage = async (message: InboundMessage): Promise<InboundVerdict> => {
+      ensureMounted()
       // Identity is a property of the message, so it is stamped before anything may refuse it,
       // including a malformed source.kind: the account is named by the adapter kind, not by that field.
       message.author = {
@@ -1735,6 +1766,7 @@ async function applyWith(
       refreshBots()
       throw error
     }
+    if (!identitySettled) identity = readIdentity(true)
     startQueued(fresh)
   }
   ctx.provide(MOUNT_SERVICE)
