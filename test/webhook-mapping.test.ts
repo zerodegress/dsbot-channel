@@ -433,3 +433,134 @@ describe('the dialect a delivery came from', () => {
     expect(forgejo.message.adapter.dialect).toBe('forgejo')
   })
 })
+
+describe('a CI call names its own facts', () => {
+  const checkRunPayload = (over: Record<string, unknown> = {}) => ({
+    action: 'completed',
+    repository: repo,
+    check_run: {
+      id: 501,
+      name: 'build',
+      status: 'completed',
+      conclusion: 'success',
+      head_sha: 'abc123def456',
+      html_url: 'https://example.test/acme/api/checks/501',
+      ...over,
+    },
+    sender: { login: 'seal', type: 'User' },
+  })
+
+  const checkSuitePayload = (over: Record<string, unknown> = {}) => ({
+    action: 'completed',
+    repository: repo,
+    check_suite: {
+      id: 77,
+      status: 'completed',
+      conclusion: 'failure',
+      head_branch: 'fix/host-b',
+      html_url: 'https://example.test/acme/api/suites/77',
+      ...over,
+    },
+    sender: { login: 'seal', type: 'User' },
+  })
+
+  const statusPayload = (over: Record<string, unknown> = {}) => ({
+    repository: repo,
+    sha: 'abc123def456',
+    context: 'ci/build',
+    state: 'success',
+    target_url: 'https://example.test/acme/api/commits/abc123def456',
+    sender: { login: 'seal', type: 'User' },
+    ...over,
+  })
+
+  test('a check run names the check, its state, the commit and the link', () => {
+    const mapped = map('check_run', checkRunPayload())
+    if (!('message' in mapped)) throw new Error('expected a message')
+    expect(classOf(mapped.message)).toBe('action.ci')
+    expect(mapped.message.kind).toBe('action')
+    expect(mapped.message.body.text).toBe(
+      '[github] seal check_run acme/api "build" completed/success abc123def456 https://example.test/acme/api/checks/501',
+    )
+  })
+
+  test('a check run omits a name and a link the payload does not carry', () => {
+    const mapped = map('check_run', checkRunPayload({ name: undefined, html_url: undefined }))
+    if (!('message' in mapped)) throw new Error('expected a message')
+    expect(mapped.message.body.text).toBe('[github] seal check_run acme/api completed/success abc123def456')
+  })
+
+  test('a check suite names its state, the branch and the link', () => {
+    const mapped = map('check_suite', checkSuitePayload())
+    if (!('message' in mapped)) throw new Error('expected a message')
+    expect(mapped.message.body.text).toBe(
+      '[github] seal check_suite acme/api completed/failure on fix/host-b https://example.test/acme/api/suites/77',
+    )
+  })
+
+  test('a check suite omits a branch the payload does not carry', () => {
+    const mapped = map('check_suite', checkSuitePayload({ head_branch: undefined }))
+    if (!('message' in mapped)) throw new Error('expected a message')
+    expect(mapped.message.body.text).toBe('[github] seal check_suite acme/api completed/failure https://example.test/acme/api/suites/77')
+  })
+
+  test('a commit status names the commit, the context, the state and the link', () => {
+    const mapped = map('status', statusPayload())
+    if (!('message' in mapped)) throw new Error('expected a message')
+    expect(mapped.message.body.text).toBe(
+      '[github] seal status acme/api abc123def456 ci/build: success https://example.test/acme/api/commits/abc123def456',
+    )
+  })
+
+  test('a commit status keeps only the facts the payload carries', () => {
+    const mapped = map('status', statusPayload({ context: undefined, target_url: undefined }))
+    if (!('message' in mapped)) throw new Error('expected a message')
+    expect(mapped.message.body.text).toBe('[github] seal status acme/api abc123def456 success')
+  })
+
+  test('a redelivery of a CI class keeps its eventKey', () => {
+    for (const [event, payload] of [
+      ['check_run', checkRunPayload()],
+      ['check_suite', checkSuitePayload()],
+      ['status', statusPayload()],
+    ] as const) {
+      const one = map(event, payload, 'd-1')
+      const two = map(event, payload, 'd-2')
+      if (!('message' in one) || !('message' in two)) throw new Error('expected messages')
+      expect(two.message.eventKey).toBe(one.message.eventKey)
+      expect(two.message.body.text).toBe(one.message.body.text)
+    }
+  })
+
+  test('a workflow run and a non-ci event keep the lines they had', () => {
+    const run = map('workflow_run', {
+      action: 'completed',
+      repository: repo,
+      workflow_run: {
+        id: 123,
+        run_attempt: 1,
+        name: 'ci',
+        status: 'completed',
+        conclusion: 'success',
+        head_branch: 'main',
+        html_url: 'https://example.test/acme/api/actions/runs/123',
+        pull_requests: [],
+      },
+      sender: { login: 'seal', type: 'User' },
+    })
+    if (!('message' in run)) throw new Error('expected a message')
+    expect(run.message.body.text).toBe(
+      '[github] seal workflow_run acme/api "ci" completed/success on main https://example.test/acme/api/actions/runs/123',
+    )
+
+    const push = map('push', {
+      repository: repo,
+      ref: 'refs/heads/main',
+      after: 'abc123',
+      head_commit: { id: 'abc123', message: 'fix: the thing' },
+      sender: { login: 'seal', type: 'User' },
+    })
+    if (!('message' in push)) throw new Error('expected a message')
+    expect(push.message.body.text).toBe('[github] seal push acme/api: fix: the thing')
+  })
+})

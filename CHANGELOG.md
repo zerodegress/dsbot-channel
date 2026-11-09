@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A `check_run`, a `check_suite` and a commit `status` now name their own facts in the turn: the check name or the status context, the state, the commit or branch, and a link. A field the payload omits does not appear.
 - The framework and transports now ship as five packages: `@dsbot-channel/core`, `@dsbot-channel/p2p`, `@dsbot-channel/onebot`, `@dsbot-channel/mail` and `@dsbot-channel/webhook`; `dsbot-channel` keeps the same exports and configuration surface.
 - A turn reads the media a message carries: each item prints inline as `[<type> name=… url=… handle=…]`, at most 16 print and the rest collapse into `[+N more]`; a handle prints only when this instance owns it and can send it back. The `[context]` block repeats the same lines for earlier messages.
 - `send_voice` sends one voice message from an http(s) url or a handle this instance received, exactly one of the two; a handle goes back only from the turn and to the channel that received it, and OneBot sends it as a record segment.
@@ -18,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A `webhook` adapter answers an event authored by a login in `transport.bots` without a mention check unless `policy.groupBots` says otherwise; `p2p`, `onebot` and `mail` keep `whenMentioned`.
-- A webhook `action` event's text starts with `[github]` or `[forgejo]`, the dialect the delivery was signed with, ahead of its one line summary; the summary itself is unchanged.
+- A webhook `action` event's text starts with `[github]` or `[forgejo]`, the dialect the delivery was signed with, ahead of its one line summary.
 - `send_file` takes exactly one of an http(s) url or a handle this instance received; a handle goes back only from the turn and to the channel that received it, and a url still needs `transport.fileFromUrl`.
 - Every message a turn reads starts with a bracketed line naming its channel, scope, peer, author and the message it answers; `body.text` is the raw text for a message event, an `action` event carries its dialect ahead of the summary, and the p2p excerpt stays in adapter meta.
 - Every push and media tool now states where `channel` and `target` may be omitted: only inside a turn started by a channel message. Outside such a turn the call fails with `no_source` or `no_target`, and every error names the next step, such as a link in a text message, a handle this instance received, or `transport.fileFromUrl`.

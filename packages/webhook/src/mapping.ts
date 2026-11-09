@@ -139,6 +139,50 @@ export function workflowRunSummary(actor: string, entity: Entity, payload: Paylo
   return parts.join(' ')
 }
 
+/** A check run names the check, its state, the commit it ran on and a link. */
+export function checkRunSummary(actor: string, entity: Entity, payload: Payload): string {
+  const run = record(payload.check_run) ?? {}
+  const name = clipped(text(run.name))
+  const status = text(run.status) ?? 'unknown'
+  const conclusion = text(run.conclusion)
+  const state = conclusion === undefined ? status : `${status}/${conclusion}`
+  const sha = clipped(text(run.head_sha))
+  const url = safeUrl(text(run.html_url), CI_FIELD_MAX)
+  const parts = [`${actor} check_run ${entity.full}`]
+  if (name !== undefined) parts.push(`"${name}"`)
+  parts.push(state)
+  if (sha !== undefined) parts.push(sha)
+  if (url !== undefined) parts.push(url)
+  return parts.join(' ')
+}
+
+/** A check suite names its state, the branch it ran on and a link. */
+export function checkSuiteSummary(actor: string, entity: Entity, payload: Payload): string {
+  const suite = record(payload.check_suite) ?? {}
+  const status = text(suite.status) ?? 'unknown'
+  const conclusion = text(suite.conclusion)
+  const state = conclusion === undefined ? status : `${status}/${conclusion}`
+  const branch = clipped(text(suite.head_branch))
+  const url = safeUrl(text(suite.html_url), CI_FIELD_MAX)
+  const parts = [`${actor} check_suite ${entity.full}`, state]
+  if (branch !== undefined) parts.push(`on ${branch}`)
+  if (url !== undefined) parts.push(url)
+  return parts.join(' ')
+}
+
+/** A commit status names the commit, the context that reported it, the state and a link. */
+export function commitStatusSummary(actor: string, entity: Entity, payload: Payload): string {
+  const sha = clipped(text(payload.sha))
+  const context = clipped(text(payload.context))
+  const state = text(payload.state) ?? 'unknown'
+  const url = safeUrl(text(payload.target_url), CI_FIELD_MAX)
+  const parts = [`${actor} status ${entity.full}`]
+  if (sha !== undefined) parts.push(sha)
+  parts.push(context === undefined ? state : `${context}: ${state}`)
+  if (url !== undefined) parts.push(url)
+  return parts.join(' ')
+}
+
 /** One line, no clock, so a redelivery of the same event reads the same. */
 export function summaryOf(input: {
   actor: string
@@ -316,13 +360,20 @@ function messageOf(input: MappingInput, entity: Entity, action: string): Inbound
   }
 }
 
+function ciSummaryOf(input: MappingInput, entity: Entity, login: string): string | undefined {
+  if (input.event === 'workflow_run') return workflowRunSummary(login, entity, input.payload)
+  if (input.event === 'check_run') return checkRunSummary(login, entity, input.payload)
+  if (input.event === 'check_suite') return checkSuiteSummary(login, entity, input.payload)
+  if (input.event === 'status') return commitStatusSummary(login, entity, input.payload)
+  return undefined
+}
+
 function actionOf(input: MappingInput, entity: Entity, action: string): InboundMessage {
   const payload = input.payload
   const login = sender(payload, action)
   const summary =
-    input.event === 'workflow_run'
-      ? workflowRunSummary(login, entity, payload)
-      : summaryOf({ actor: login, event: input.event, action, entity, title: titleOf(payload) })
+    ciSummaryOf(input, entity, login) ??
+    summaryOf({ actor: login, event: input.event, action, entity, title: titleOf(payload) })
   const line = `[${input.dialect}] ${summary}`
   const scoped = scopeOf(entity)
   return {
