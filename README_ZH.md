@@ -17,17 +17,25 @@ ds-bot 的消息网关：多个外部平台的事件进到同一个 Bot，回答
 
 ## 安装
 
-在 dsh 界面里安装，或在终端里：
+每个包都是独立的 dsh 插件：`@dsbot-channel/core`、`@dsbot-channel/p2p`、`@dsbot-channel/onebot`、`@dsbot-channel/mail`、`@dsbot-channel/webhook` 各自安装、各自挂载，各带自己的 bundle patch。在 dsh 界面里或终端里装 profile 用到的：
+
+```sh
+dsh plugin --profile ds-bot add @dsbot-channel/core @dsbot-channel/p2p
+```
+
+`dsbot-channel` 是兼容壳：它带上五个包，并保留下面的配置面，已经在跑它的 profile 不用改。新 profile 装 adapter 要用的那几个包：
 
 ```sh
 dsh plugin --profile ds-bot add dsbot-channel
 ```
 
+从 0.5.1 升级：直接装 0.7.0。0.6.0 的包在本仓库外装不上。
+
 从源码构建：`pnpm install`，再 `pnpm build`。
 
 ## 配置
 
-通过 bundle patch 在 profile 里挂载。出厂启用但没有 adapter，不配就一直空闲。
+每个包都通过自己的 bundle patch 挂载；profile 不声明 adapter 就一直空闲。
 
 ## 适配
 

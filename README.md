@@ -17,17 +17,25 @@ Tested against DS-Bot 0.3.x; later releases are not guaranteed.
 
 ## Install
 
-From the dsh UI, or from a terminal:
+Each package is a dsh plugin of its own: `@dsbot-channel/core`, `@dsbot-channel/p2p`, `@dsbot-channel/onebot`, `@dsbot-channel/mail` and `@dsbot-channel/webhook` install and mount independently, and each carries its own bundle patch. Add the ones a profile uses, from the dsh UI or a terminal:
+
+```sh
+dsh plugin --profile ds-bot add @dsbot-channel/core @dsbot-channel/p2p
+```
+
+`dsbot-channel` is a compatibility shell that brings the five packages and keeps the configuration surface below, so a profile that already runs it needs no change. A new profile adds the packages its adapters use:
 
 ```sh
 dsh plugin --profile ds-bot add dsbot-channel
 ```
 
+Coming from 0.5.1, install 0.7.0 directly: the 0.6.0 packages do not install outside this repository.
+
 From source: `pnpm install`, then `pnpm build`.
 
 ## Configure
 
-Mount it in a profile through its bundle patch. It ships enabled with no adapters, so it stays idle until a profile declares one.
+Each package mounts in a profile through its bundle patch and stays idle until a profile declares an adapter.
 
 ## Adapt
 
