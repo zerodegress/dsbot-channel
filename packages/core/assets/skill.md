@@ -38,7 +38,7 @@ An adapter anchors its turns to exactly one of `botName` and `session`; both or 
 | Field | Default | Meaning |
 | --- | --- | --- |
 | `policy.requireMention` | `false` | group messages must name the bot or everyone; a transport that cannot tell mentions (`p2p`, `mail`) refuses it at mount |
-| `policy.groupBots` | `whenMentioned` | `whenMentioned`, `silent` or `answer` |
+| `policy.groupBots` | `whenMentioned` | `whenMentioned`, `silent` or `answer`; a `webhook` adapter starts at `answer` and answers its `transport.bots` logins unless the profile sets the key |
 | `policy.relayLimit` | `3` | rounds one peer may hold in a row |
 | `policy.relayResetMs` | `300000` | idle time that resets the count |
 | `policy.budget.capacity` | off | points per window |

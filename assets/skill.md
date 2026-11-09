@@ -81,7 +81,7 @@ An adapter whose `capabilities.outbound` is `false` is never written back: core 
 | `dialect` | `auto` | `github`, `forgejo`, or `auto` to read it from the request headers; a request naming the other dialect gets 400 |
 | `api` | `https://api.github.com` | base URL of the comment api |
 | `login` | required | the bot's own login, used for `@` mentions |
-| `bots` | `[]` | logins counted as bot speech |
+| `bots` | `[]` | logins counted as bot speech; their events are answered without a mention check unless `policy.groupBots` says otherwise |
 | `repos` | `[]` | optional `owner/repo` allow list |
 
 An issue comment, a review comment, or a pull request review that carries a body runs a turn and the answer is posted as a comment on the issue. Events that are not comments, such as `issues`, `pull_request`, `push`, `release` and CI runs, are `action` events with a one line summary; they start no turn unless `events.turn` names the class (`action.push`, `action.ci`, …). A failed signature is a 401 and never reaches the gateway, and a request that verifies but names no event header is a 400; a repeated delivery runs once.
@@ -110,7 +110,7 @@ A thread is a room keyed by its root: `mail:<thread-root>`; the root is the firs
 | Field | Default | Meaning |
 | --- | --- | --- |
 | `policy.requireMention` | `false` | group messages must name the bot or everyone; a transport that cannot tell mentions (`p2p`, `mail`) refuses it at mount |
-| `policy.groupBots` | `whenMentioned` | `whenMentioned`, `silent` or `answer` |
+| `policy.groupBots` | `whenMentioned` | `whenMentioned`, `silent` or `answer`; a `webhook` adapter starts at `answer` and answers its `transport.bots` logins unless the profile sets the key |
 | `policy.relayLimit` | `3` | rounds one peer may hold in a row |
 | `policy.relayResetMs` | `300000` | idle time that resets the count |
 | `policy.budget.capacity` | off | points per window |

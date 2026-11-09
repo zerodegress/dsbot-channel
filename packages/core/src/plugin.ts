@@ -1405,7 +1405,7 @@ async function applyWith(
       if (!ledgers.some((one) => one.bot === adapter.botName)) ledgers.push({ bot: adapter.botName, ledger })
       const mentionCapable = transport.capabilities.mention === true
       const declaredGroupBots = policyBlock.groupBots
-      const wantedGroupBots: GroupBotPolicy = declaredGroupBots ?? 'whenMentioned'
+      const wantedGroupBots: GroupBotPolicy = declaredGroupBots ?? (transport.kind === 'webhook' ? 'answer' : 'whenMentioned')
       const groupBots: GroupBotPolicy =
         wantedGroupBots === 'whenMentioned' && !mentionCapable ? 'silent' : wantedGroupBots
       const runtime: ChannelRuntime = {
