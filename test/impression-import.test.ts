@@ -2,9 +2,9 @@ import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, test } from 'vitest'
-import { importMemory, parseMemoryFile } from '../src/impression-import.js'
-import { IMPRESSION_TEXT_MAX, ImpressionStore, botDirectoryName, impressionId, subjectFileName } from '../src/impressions.js'
-import type { Impression } from '../src/impressions.js'
+import { importMemory, parseMemoryFile } from '@dsbot-channel/core/impression-import.js'
+import { IMPRESSION_TEXT_MAX, ImpressionStore, botDirectoryName, impressionId, subjectFileName } from '@dsbot-channel/core/impressions.js'
+import type { Impression } from '@dsbot-channel/core/impressions.js'
 
 const AT = 1_700_000_000_000
 const roots: string[] = []

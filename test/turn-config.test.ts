@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
-import entry from '../src/index.js'
-import { registryPlugin } from '../src/registry-plugin.js'
-import { staticCredentials } from '../src/adapters/p2p/p2p-secrets.js'
+import entry from 'dsbot-channel'
+import { registryPlugin } from '@meta/registry-plugin.js'
+import { staticCredentials } from '@dsbot-channel/p2p/p2p-secrets.js'
 
 const REF = '{{SECRET_turn}}'
 

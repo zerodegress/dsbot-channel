@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
-import { PROVENANCE_ID_MAX, PROVENANCE_LINE_MAX, PROVENANCE_TEXT_MAX, provenanceLine } from '../src/provenance.js'
-import { renderInput } from '../src/judge-providers.js'
-import type { PipelineEvent } from '../src/pipeline.js'
+import { PROVENANCE_ID_MAX, PROVENANCE_LINE_MAX, PROVENANCE_TEXT_MAX, provenanceLine } from '@dsbot-channel/core/provenance.js'
+import { renderInput } from '@dsbot-channel/core/judge-providers.js'
+import type { PipelineEvent } from '@dsbot-channel/core/pipeline.js'
 
 const facts = {
   kind: 'onebot',

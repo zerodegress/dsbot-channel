@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { ChainGuard, KeyGuard } from '../src/event-keys.js'
+import { ChainGuard, KeyGuard } from '@dsbot-channel/core/event-keys.js'
 
 describe('a key an adapter repeats', () => {
   test('the same key with the same content is not a conflict', () => {

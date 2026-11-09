@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
-import entry from '../src/index.js'
-import { registryPlugin } from '../src/registry-plugin.js'
-import { Config, checkPipelineScopes } from '../src/plugin.js'
-import type { ChannelConfig } from '../src/plugin.js'
-import { validateConfig } from '../src/config.js'
-import { staticCredentials } from '../src/adapters/p2p/p2p-secrets.js'
+import entry from 'dsbot-channel'
+import { registryPlugin } from '@meta/registry-plugin.js'
+import { Config, checkPipelineScopes } from '@dsbot-channel/core/plugin.js'
+import type { ChannelConfig } from '@dsbot-channel/core/plugin.js'
+import { validateConfig } from '@dsbot-channel/core/config.js'
+import { staticCredentials } from '@dsbot-channel/p2p/p2p-secrets.js'
 
 const REF = 'score-ref'
 const credentials = staticCredentials({ [REF]: 'shared-value' })

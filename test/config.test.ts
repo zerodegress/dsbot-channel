@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import Schema from '@deepseek-ai/schemastery'
-import { ConfigError, strict, validateConfig } from '../src/config.js'
+import { ConfigError, strict, validateConfig } from '@dsbot-channel/core/config.js'
 
 const base = () => Schema.object({ channels: Schema.array(Schema.string()).default([]) })
 

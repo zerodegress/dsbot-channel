@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { BudgetLedger, DEFAULT_BUDGET } from '../src/budget-ledger.js'
-import { CHARGE_KINDS } from '../src/event-types.js'
+import { BudgetLedger, DEFAULT_BUDGET } from '@dsbot-channel/core/budget-ledger.js'
+import { CHARGE_KINDS } from '@dsbot-channel/core/event-types.js'
 
 const limits = { hardLimit: 1, capacity: 100 }
 

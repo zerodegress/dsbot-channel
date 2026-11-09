@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest'
-import { MailAdapter } from '../src/adapters/mail/adapter.js'
-import type { MailConfig } from '../src/adapters/mail/adapter.js'
-import type { Cursor, FetchedMail, MailTransport } from '../src/adapters/mail/transport.js'
-import type { AdapterPorts, InboundMessage, InboundVerdict } from '../src/contract.js'
+import { MailAdapter } from '@dsbot-channel/mail/adapter.js'
+import type { MailConfig } from '@dsbot-channel/mail/adapter.js'
+import type { Cursor, FetchedMail, MailTransport } from '@dsbot-channel/mail/transport.js'
+import type { AdapterPorts, InboundMessage, InboundVerdict } from '@dsbot-channel/core/contract.js'
 import { waitFor } from './wait.js'
 
 const CRLF = '\r\n'

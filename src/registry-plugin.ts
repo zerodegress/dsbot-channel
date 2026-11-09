@@ -1,10 +1,10 @@
 import type { Context } from '@deepseek-ai/cordis'
-import { createWarn } from './warn.js'
-import { AdapterRegistry, REGISTRY_SERVICE } from './adapter-registry.js'
-import { createOneBotAdapter } from './adapters/onebot/index.js'
-import { createMailAdapter } from './adapters/mail/index.js'
-import { createWebhookAdapter } from './adapters/webhook/index.js'
-import { createP2PAdapter } from './adapters/p2p/index.js'
+import { createWarn } from '@dsbot-channel/core/warn.js'
+import { AdapterRegistry, REGISTRY_SERVICE } from '@dsbot-channel/core/adapter-registry.js'
+import { createOneBotAdapter } from '@dsbot-channel/onebot'
+import { createMailAdapter } from '@dsbot-channel/mail'
+import { createWebhookAdapter } from '@dsbot-channel/webhook'
+import { createP2PAdapter } from '@dsbot-channel/p2p'
 
 /** The composition root for transports: mounted before the adapters and the gateway. */
 export const registryPlugin = {

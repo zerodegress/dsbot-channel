@@ -1,9 +1,9 @@
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
-import { SessionAnchor } from '../src/bot-sessions.js'
-import { PeerSessions, TurnTimeoutError } from '../src/peer-sessions.js'
-import type { PromptRequest, SessionControllerLike, SessionEventLike } from '../src/peer-sessions.js'
+import { SessionAnchor } from '@dsbot-channel/core/bot-sessions.js'
+import { PeerSessions, TurnTimeoutError } from '@dsbot-channel/core/peer-sessions.js'
+import type { PromptRequest, SessionControllerLike, SessionEventLike } from '@dsbot-channel/core/peer-sessions.js'
 import { waitFor } from './wait.js'
 
 type Observer = (sessionId: string, event: SessionEventLike) => void

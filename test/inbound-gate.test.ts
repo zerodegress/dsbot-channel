@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'vitest'
-import { DEFAULT_LOOP_IDLE_RESET_MS, DEFAULT_LOOP_MAX_TURNS, InboundGate } from '../src/inbound-gate.js'
-import { Pipeline } from '../src/pipeline.js'
-import type { PipelineNode } from '../src/pipeline.js'
-import { BudgetLedger, DEFAULT_BUDGET } from '../src/budget-ledger.js'
-import { ConfigError } from '../src/config.js'
+import { DEFAULT_LOOP_IDLE_RESET_MS, DEFAULT_LOOP_MAX_TURNS, InboundGate } from '@dsbot-channel/core/inbound-gate.js'
+import { Pipeline } from '@dsbot-channel/core/pipeline.js'
+import type { PipelineNode } from '@dsbot-channel/core/pipeline.js'
+import { BudgetLedger, DEFAULT_BUDGET } from '@dsbot-channel/core/budget-ledger.js'
+import { ConfigError } from '@dsbot-channel/core/config.js'
 
 const event = { kind: 'test', instance: 'inst-a', authorKind: 'person' as const, eventKey: 'peer-a:m1', scope: 'p2p' as const, mentioned: { self: false, others: false, all: false }, text: 'hello', peer: 'peer-a' }
 

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
-import { createDeclineTool, createNoReplyTool } from '../src/control-tools.js'
-import type { ControlPorts, TurnRef } from '../src/control-tools.js'
-import { NO_TURN } from '../src/tool-errors.js'
+import { createDeclineTool, createNoReplyTool } from '@dsbot-channel/core/control-tools.js'
+import type { ControlPorts, TurnRef } from '@dsbot-channel/core/control-tools.js'
+import { NO_TURN } from '@dsbot-channel/core/tool-errors.js'
 
 function harness(options: { declined?: { ok: boolean; code?: string; reason?: string } } = {}) {
   const closed: string[] = []

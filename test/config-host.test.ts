@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { ConfigError, assertBindHost } from '../src/index.js'
+import { ConfigError, assertBindHost } from 'dsbot-channel'
 
 describe('listen host validation', () => {
   test('rejects every wildcard form', () => {

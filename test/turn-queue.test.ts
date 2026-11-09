@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { TurnQueue } from '../src/turn-queue.js'
+import { TurnQueue } from '@dsbot-channel/core/turn-queue.js'
 
 const limits = { maxBatch: 3, maxChars: 100 }
 const one = (key: string, chars = 1) => ({ eventKey: key, chars, value: key })

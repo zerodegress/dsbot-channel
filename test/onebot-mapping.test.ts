@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { mapOneBotEvent, oneBotEventClass } from '../src/adapters/onebot/adapter.js'
-import type { OneBotAdapterConfig, OneBotEvent } from '../src/adapters/onebot/adapter.js'
+import { mapOneBotEvent, oneBotEventClass } from '@dsbot-channel/onebot/adapter.js'
+import type { OneBotAdapterConfig, OneBotEvent } from '@dsbot-channel/onebot/adapter.js'
 
 const config: OneBotAdapterConfig = {
   channel: 'onebot:a',

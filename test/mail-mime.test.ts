@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { parseMail, splitMessage, htmlToText, decodeWords } from '../src/adapters/mail/mime.js'
-import { isList, mapMail, messageIdOf, replyAddressOf, replyHeadersOf, threadRootOf } from '../src/adapters/mail/mapping.js'
+import { parseMail, splitMessage, htmlToText, decodeWords } from '@dsbot-channel/mail/mime.js'
+import { isList, mapMail, messageIdOf, replyAddressOf, replyHeadersOf, threadRootOf } from '@dsbot-channel/mail/mapping.js'
 
 const CRLF = '\r\n'
 

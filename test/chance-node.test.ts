@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'vitest'
-import { checkPipeline } from '../src/pipeline-config.js'
-import { buildPipeline } from '../src/build-pipeline.js'
-import { chanceHits } from '../src/chance.js'
-import type { PipelineEvent } from '../src/pipeline.js'
-import { resolvePipeline } from '../src/pipeline-scopes.js'
-import { SessionPipelines } from '../src/session-pipeline.js'
+import { checkPipeline } from '@dsbot-channel/core/pipeline-config.js'
+import { buildPipeline } from '@dsbot-channel/core/build-pipeline.js'
+import { chanceHits } from '@dsbot-channel/core/chance.js'
+import type { PipelineEvent } from '@dsbot-channel/core/pipeline.js'
+import { resolvePipeline } from '@dsbot-channel/core/pipeline-scopes.js'
+import { SessionPipelines } from '@dsbot-channel/core/session-pipeline.js'
 
 function event(eventKey: string): PipelineEvent {
   return {

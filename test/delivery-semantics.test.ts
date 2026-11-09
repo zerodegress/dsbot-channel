@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, test } from 'vitest'
 import { createServer, request } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { DedupeTable } from '../src/adapters/p2p/p2p-dedupe.js'
-import { startListener } from '../src/adapters/p2p/p2p-listener.js'
-import type { Listener } from '../src/adapters/p2p/p2p-listener.js'
-import { P2P_ROUTE } from '../src/adapters/p2p/p2p-protocol.js'
-import { signEnvelope } from '../src/adapters/p2p/p2p-auth.js'
-import type { Envelope } from '../src/adapters/p2p/p2p-auth.js'
-import { staticCredentials } from '../src/adapters/p2p/p2p-secrets.js'
-import type { InboundRequest } from '../src/adapters/p2p/p2p-wire.js'
+import { DedupeTable } from '@dsbot-channel/p2p/p2p-dedupe.js'
+import { startListener } from '@dsbot-channel/p2p/p2p-listener.js'
+import type { Listener } from '@dsbot-channel/p2p/p2p-listener.js'
+import { P2P_ROUTE } from '@dsbot-channel/p2p/p2p-protocol.js'
+import { signEnvelope } from '@dsbot-channel/p2p/p2p-auth.js'
+import type { Envelope } from '@dsbot-channel/p2p/p2p-auth.js'
+import { staticCredentials } from '@dsbot-channel/p2p/p2p-secrets.js'
+import type { InboundRequest } from '@dsbot-channel/p2p/p2p-wire.js'
 
 const secret = 'p2p-secret-delivery-semantics'
 const SECRET_REF = 'PEER_SHARED_SECRET'
@@ -168,7 +168,7 @@ describe('what a 2xx from a p2p listener means', () => {
 
 describe('what a 2xx from an onebot listener means', () => {
   test('an event core refuses is still answered 204', async () => {
-    const { OneBotAdapter } = await import('../src/adapters/onebot/adapter.js')
+    const { OneBotAdapter } = await import('@dsbot-channel/onebot/adapter.js')
     const port = await new Promise<number>((resolve, reject) => {
       const probe = createServer()
       probe.once('error', reject)
@@ -227,7 +227,7 @@ describe('the order that makes a 2xx safe', () => {
   test('the claim is committed before the response body is built', async () => {
     const { readFileSync } = await import('node:fs')
     const { join } = await import('node:path')
-    const source = readFileSync(join(import.meta.dirname, '..', 'src', 'adapters', 'p2p', 'p2p-protocol.ts'), 'utf8')
+    const source = readFileSync(join(import.meta.dirname, '..', 'packages', 'p2p', 'src', 'p2p-protocol.ts'), 'utf8')
     const commit = source.indexOf('table.commit(')
     const answer = source.indexOf('return { ok: true, status: 200', commit)
     expect(commit).toBeGreaterThan(0)

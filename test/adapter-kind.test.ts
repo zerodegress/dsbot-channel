@@ -1,18 +1,18 @@
 import { describe, expect, test } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
-import entry from '../src/index.js'
-import { defineAdapterPlugin } from '../src/adapter-registry.js'
-import type { AdapterFactory, AdapterMount } from '../src/adapter-registry.js'
-import { registryPlugin } from '../src/registry-plugin.js'
-import { NO_MEDIA, buildListenerHealth, buildStatus } from '../src/adapter-status.js'
+import entry from 'dsbot-channel'
+import { defineAdapterPlugin } from '@dsbot-channel/core/adapter-registry.js'
+import type { AdapterFactory, AdapterMount } from '@dsbot-channel/core/adapter-registry.js'
+import { registryPlugin } from '@meta/registry-plugin.js'
+import { NO_MEDIA, buildListenerHealth, buildStatus } from '@dsbot-channel/core/adapter-status.js'
 import type {
   AdapterPorts,
   ChannelAdapter,
   InboundMessage,
   InboundVerdict,
   SendInput,
-} from '../src/contract.js'
-import { staticCredentials } from '../src/adapters/p2p/p2p-secrets.js'
+} from '@dsbot-channel/core/contract.js'
+import { staticCredentials } from '@dsbot-channel/p2p/p2p-secrets.js'
 
 const REF = '{{SECRET_kind}}'
 const credentials = staticCredentials({ [REF]: 'shared-value' })

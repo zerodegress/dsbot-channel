@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest'
-import { checkPipeline } from '../src/pipeline-config.js'
-import { buildPipeline } from '../src/build-pipeline.js'
-import type { PipelineEvent } from '../src/pipeline.js'
-import { matchProblems } from '../src/match-spec.js'
+import { checkPipeline } from '@dsbot-channel/core/pipeline-config.js'
+import { buildPipeline } from '@dsbot-channel/core/build-pipeline.js'
+import type { PipelineEvent } from '@dsbot-channel/core/pipeline.js'
+import { matchProblems } from '@dsbot-channel/core/match-spec.js'
 
 const event = (overrides: Partial<PipelineEvent> = {}): PipelineEvent => ({
   kind: 'test',

@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest'
-import { Pipeline } from '../src/pipeline.js'
-import type { PipelineNode } from '../src/pipeline.js'
-import { DEFAULT_PIPELINE, checkPipeline } from '../src/pipeline-config.js'
-import type { PipelineNodeSpec } from '../src/pipeline-config.js'
+import { Pipeline } from '@dsbot-channel/core/pipeline.js'
+import type { PipelineNode } from '@dsbot-channel/core/pipeline.js'
+import { DEFAULT_PIPELINE, checkPipeline } from '@dsbot-channel/core/pipeline-config.js'
+import type { PipelineNodeSpec } from '@dsbot-channel/core/pipeline-config.js'
 
 const templateNodes = (): PipelineNodeSpec[] => [
   { id: 'noise', type: 'deny' },

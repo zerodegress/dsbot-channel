@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
-import { PUSH_WINDOW_MS, PushRouter, createSendText } from '../src/push-tool.js'
-import type { PushChannel, PushDelivery, PushSource } from '../src/push-tool.js'
-import type { SendResult } from '../src/contract.js'
+import { PUSH_WINDOW_MS, PushRouter, createSendText } from '@dsbot-channel/core/push-tool.js'
+import type { PushChannel, PushDelivery, PushSource } from '@dsbot-channel/core/push-tool.js'
+import type { SendResult } from '@dsbot-channel/core/contract.js'
 
 const channels: PushChannel[] = [
   { channel: 'p2p:orca', botName: 'orca' },

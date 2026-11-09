@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'vitest'
-import { registryPlugin } from '../src/registry-plugin.js'
+import { registryPlugin } from '@meta/registry-plugin.js'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
-import entry from '../src/index.js'
-import { staticCredentials } from '../src/adapters/p2p/p2p-secrets.js'
+import entry from 'dsbot-channel'
+import { staticCredentials } from '@dsbot-channel/p2p/p2p-secrets.js'
 
 const REF = 'p2p-secret-boundary'
 const credentials = staticCredentials({ [REF]: 'shared-value' })
@@ -86,7 +86,7 @@ describe('the mention switch a profile sets', () => {
 
 describe('the core does not reach into a transport', () => {
   test('no file outside src/adapters and the composition root names the adapter directory', () => {
-    const root = join(import.meta.dirname, '..', 'src')
+    const root = join(import.meta.dirname, '..', 'packages', 'core', 'src')
     const offenders = sources(root)
       .filter(
         (path) =>
@@ -117,7 +117,7 @@ describe('the transport block an old profile names', () => {
 
 describe('the package surface', () => {
   test('does not publish the p2p internals', async () => {
-    const entry = await import('../src/index.js')
+    const entry = await import('dsbot-channel')
     const internals = [
       'signEnvelope',
       'canonicalEnvelope',
@@ -150,7 +150,7 @@ describe('the package surface', () => {
   })
 
   test('still publishes what a host mounts the plugin with', async () => {
-    const entry = await import('../src/index.js')
+    const entry = await import('dsbot-channel')
     for (const name of ['apply', 'plugin', 'Config', 'defineAdapterPlugin', 'registryPlugin', 'buildEvent', 'Pipeline', 'buildStatus']) {
       expect(name in entry).toBe(true)
     }
@@ -159,7 +159,7 @@ describe('the package surface', () => {
 
 describe('the observation services', () => {
   test('are only wired into the services a host reads, never into a decision path', () => {
-    const plugin = readFileSync(join(import.meta.dirname, '..', 'src', 'plugin.ts'), 'utf8')
+    const plugin = readFileSync(join(import.meta.dirname, '..', 'packages', 'core', 'src', 'plugin.ts'), 'utf8')
     const lines = plugin.split('\n')
     const reads = lines
       .map((line, index) => ({ line, index: index + 1 }))
@@ -171,7 +171,7 @@ describe('the observation services', () => {
 
 describe('the round key has one spelling', () => {
   test('only the gate builds a bot|session key', () => {
-    const root = join(import.meta.dirname, '..', 'src')
+    const root = join(import.meta.dirname, '..', 'packages', 'core', 'src')
     const offenders = sources(root)
       .filter((path) => !path.endsWith(join('src', 'inbound-gate.ts')))
       .filter((path) => /`\$\{botId\}\|/.test(readFileSync(path, 'utf8')))

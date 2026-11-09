@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { REPLY_TARGET_MAX, SESSION_KEY_MAX, tokenProblem } from '../src/contract.js'
+import { REPLY_TARGET_MAX, SESSION_KEY_MAX, tokenProblem } from '@dsbot-channel/core/contract.js'
 
 describe('the tokens core takes from an adapter', () => {
   test('a printable single line token passes', () => {

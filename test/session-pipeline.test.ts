@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, test } from 'vitest'
-import { registryPlugin } from '../src/registry-plugin.js'
+import { registryPlugin } from '@meta/registry-plugin.js'
 import { Context } from '@deepseek-ai/cordis'
-import entry from '../src/index.js'
-import { staticCredentials } from '../src/adapters/p2p/p2p-secrets.js'
-import type { PipelineNodeSpec } from '../src/pipeline-config.js'
+import entry from 'dsbot-channel'
+import { staticCredentials } from '@dsbot-channel/p2p/p2p-secrets.js'
+import type { PipelineNodeSpec } from '@dsbot-channel/core/pipeline-config.js'
 
 const templateNodes = (): PipelineNodeSpec[] => [
   { id: 'noise', type: 'deny' },
@@ -14,10 +14,10 @@ const templateNodes = (): PipelineNodeSpec[] => [
   { id: 'judge', type: 'judge' },
   { id: 'prepare', type: 'prepare' },
 ]
-import { resolvePipeline } from '../src/pipeline-scopes.js'
-import type { PipelineLayer, PipelineScopes } from '../src/pipeline-scopes.js'
-import type { BotScope } from '../src/session-pipeline.js'
-import { SessionPipelines } from '../src/session-pipeline.js'
+import { resolvePipeline } from '@dsbot-channel/core/pipeline-scopes.js'
+import type { PipelineLayer, PipelineScopes } from '@dsbot-channel/core/pipeline-scopes.js'
+import type { BotScope } from '@dsbot-channel/core/session-pipeline.js'
+import { SessionPipelines } from '@dsbot-channel/core/session-pipeline.js'
 
 const ids = (nodes: readonly { id: string }[]): string[] => nodes.map((node) => node.id)
 

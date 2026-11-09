@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
-import { buildEvent } from '../src/event-build.js'
-import { ADAPTER_META_MAX_BYTES, ADAPTER_META_MAX_DEPTH } from '../src/adapter-meta.js'
-import type { EventInput } from '../src/event-types.js'
+import { buildEvent } from '@dsbot-channel/core/event-build.js'
+import { ADAPTER_META_MAX_BYTES, ADAPTER_META_MAX_DEPTH } from '@dsbot-channel/core/adapter-meta.js'
+import type { EventInput } from '@dsbot-channel/core/event-types.js'
 
 const base = {
   source: { kind: 'onebot', instance: 'inst-a', peer: '12345', scope: 'group' as const },

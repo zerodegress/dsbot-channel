@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { normalizeConfig } from '../src/plugin.js'
+import { normalizeConfig } from '@dsbot-channel/core/plugin.js'
 
 const profile = (adapter: Record<string, unknown>): never =>
   ({ adapters: [{ kind: 'p2p', channel: 'p2p:a', policy: {}, transport: {}, ...adapter }] }) as never

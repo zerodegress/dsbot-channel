@@ -1,0 +1,20 @@
+{
+  "$schema": "https://unpkg.com/@changesets/config@3.1.1/schema.json",
+  "changelog": false,
+  "commit": false,
+  "fixed": [
+    [
+      "dsbot-channel",
+      "@dsbot-channel/core",
+      "@dsbot-channel/p2p",
+      "@dsbot-channel/onebot",
+      "@dsbot-channel/mail",
+      "@dsbot-channel/webhook"
+    ]
+  ],
+  "linked": [],
+  "access": "public",
+  "baseBranch": "main",
+  "updateInternalDependencies": "patch",
+  "ignore": []
+}

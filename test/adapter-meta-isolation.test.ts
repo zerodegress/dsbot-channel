@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { mapOneBotEvent } from '../src/adapters/onebot/adapter.js'
-import type { OneBotAdapterConfig } from '../src/adapters/onebot/adapter.js'
-import { toP2PEvent } from '../src/adapters/p2p/p2p-mapping.js'
-import { ADAPTER_META_MAX_BYTES } from '../src/adapter-meta.js'
+import { mapOneBotEvent } from '@dsbot-channel/onebot/adapter.js'
+import type { OneBotAdapterConfig } from '@dsbot-channel/onebot/adapter.js'
+import { toP2PEvent } from '@dsbot-channel/p2p/p2p-mapping.js'
+import { ADAPTER_META_MAX_BYTES } from '@dsbot-channel/core/adapter-meta.js'
 
 const config: OneBotAdapterConfig = {
   channel: 'onebot:a',
@@ -98,13 +98,13 @@ describe('the payload stays out of decisions and out of sight', () => {
   const decisions = ['pipeline.ts', 'inbound-gate.ts', 'policy-config.ts', 'reply-config.ts']
 
   test.each(decisions)('%s never reads the adapter payload', (file) => {
-    const source = readFileSync(join(import.meta.dirname, '..', 'src', file), 'utf8')
+    const source = readFileSync(join(import.meta.dirname, '..', 'packages', 'core', 'src', file), 'utf8')
     expect(source).not.toContain('meta.adapter')
     expect(source).not.toContain('.adapter')
   })
 
   test('a turn record carries no payload', async () => {
-    const { TurnStats } = await import('../src/turn-stats.js')
+    const { TurnStats } = await import('@dsbot-channel/core/turn-stats.js')
     const stats = new TurnStats({ now: () => 1 })
     stats.close({ eventKey: 'e1', bot: 'b', channel: 'c', sessionKey: 's', outcome: 'replied' })
     expect(JSON.stringify(stats.snapshot().recent)).not.toContain('adapter')

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
-import { mediaInline, mediaLine } from '../src/media-line.js'
-import type { CapabilitySet } from '../src/adapter-status.js'
-import type { MediaRef } from '../src/event-types.js'
+import { mediaInline, mediaLine } from '@dsbot-channel/core/media-line.js'
+import type { CapabilitySet } from '@dsbot-channel/core/adapter-status.js'
+import type { MediaRef } from '@dsbot-channel/core/event-types.js'
 
 const capabilities: CapabilitySet = {
   text: true,

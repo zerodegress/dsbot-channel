@@ -13,3 +13,5 @@ Thumbs.db
 !.env.example
 .idea/
 .vscode/
+packages/*/dist/
+packages/*/LICENSE

@@ -5,7 +5,7 @@ import {
   mapWebhook,
   mentionsOf,
   summaryOf,
-} from '../src/adapters/webhook/mapping.js'
+} from '@dsbot-channel/webhook/mapping.js'
 
 const config = { channel: 'gh:acme/api', login: 'acme-bot', bots: ['ci-bot'] }
 
