@@ -1,4 +1,5 @@
 import type { AdapterFactory, AdapterMount } from '@dsbot-channel/core/adapter-registry.js'
+import { makeAdapterPlugin } from '@dsbot-channel/core/adapter-plugin.js'
 import { ConfigError } from '@dsbot-channel/core/config.js'
 import { MailAdapter } from './adapter.js'
 import type { MailConfig } from './adapter.js'
@@ -109,3 +110,14 @@ export function parseMailConfig(mount: AdapterMount): MailConfig {
 export const createMailAdapter: AdapterFactory = (mount, options) => new MailAdapter(parseMailConfig(mount), options)
 export { MailAdapter }
 export type { MailConfig }
+
+const adapter = makeAdapterPlugin({
+  name: 'dsbot-channel/mail',
+  kind: 'mail',
+  factory: createMailAdapter,
+  check: parseMailConfig,
+})
+export const Config = adapter.Config
+export const apply = adapter.apply
+export const plugin = adapter.plugin
+export default adapter.plugin

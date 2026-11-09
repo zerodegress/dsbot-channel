@@ -1,4 +1,5 @@
 import type { AdapterFactory, AdapterMount } from '@dsbot-channel/core/adapter-registry.js'
+import { makeAdapterPlugin } from '@dsbot-channel/core/adapter-plugin.js'
 import { ConfigError, assertBindHost } from '@dsbot-channel/core/config.js'
 import { DEFAULT_WEBHOOK_HOST, DEFAULT_WEBHOOK_PATH, DEFAULT_WEBHOOK_PORT, WebhookAdapter } from './adapter.js'
 import type { WebhookConfig } from './adapter.js'
@@ -65,3 +66,14 @@ export const createWebhookAdapter: AdapterFactory = (mount, options) => new Webh
 export { WebhookAdapter }
 export { mapWebhook, classOf, mentionsOf, semanticClass } from './mapping.js'
 export type { WebhookConfig }
+
+const adapter = makeAdapterPlugin({
+  name: 'dsbot-channel/webhook',
+  kind: 'webhook',
+  factory: createWebhookAdapter,
+  check: parseWebhookConfig,
+})
+export const Config = adapter.Config
+export const apply = adapter.apply
+export const plugin = adapter.plugin
+export default adapter.plugin

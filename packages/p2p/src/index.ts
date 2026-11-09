@@ -1,4 +1,5 @@
 import type { AdapterFactory, AdapterMount } from '@dsbot-channel/core/adapter-registry.js'
+import { makeAdapterPlugin } from '@dsbot-channel/core/adapter-plugin.js'
 import { ConfigError } from '@dsbot-channel/core/config.js'
 import { P2PAdapter } from './adapter.js'
 import type { P2PAdapterConfig, P2PPeerConfig } from './adapter.js'
@@ -142,3 +143,14 @@ export function parseP2PConfig(mount: AdapterMount): P2PAdapterConfig {
 
 export const createP2PAdapter: AdapterFactory = (mount, options) => new P2PAdapter(parseP2PConfig(mount), options)
 
+
+const adapter = makeAdapterPlugin({
+  name: 'dsbot-channel/p2p',
+  kind: 'p2p',
+  factory: createP2PAdapter,
+  check: parseP2PConfig,
+})
+export const Config = adapter.Config
+export const apply = adapter.apply
+export const plugin = adapter.plugin
+export default adapter.plugin

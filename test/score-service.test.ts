@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import entry from 'dsbot-channel'
+import { LegacyConfig } from 'dsbot-channel/legacy-config.js'
 import { registryPlugin } from '@meta/registry-plugin.js'
-import { Config, checkPipelineScopes } from '@dsbot-channel/core/plugin.js'
+import { checkPipelineScopes } from '@dsbot-channel/core/plugin.js'
 import type { ChannelConfig } from '@dsbot-channel/core/plugin.js'
 import { validateConfig } from '@dsbot-channel/core/config.js'
 import { staticCredentials } from '@dsbot-channel/p2p/p2p-secrets.js'
@@ -98,7 +99,7 @@ describe('a score node binds the scoring service', () => {
   })
 
   test('a layer insert may not give a score node a field it does not own', () => {
-    const config = validateConfig<ChannelConfig>(Config, {
+    const config = validateConfig<ChannelConfig>(LegacyConfig, {
       adapters: [adapter({ pipeline: { insert: [{ id: 's', type: 'score', after: 'a', allowAtLeast: 0.5 }] } })],
       pipeline: { global: [{ id: 'a', type: 'allow' }] },
     })

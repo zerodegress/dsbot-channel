@@ -1,6 +1,6 @@
 {
   "name": "dsbot-channel",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "A message gateway for ds-bot: events from several external platforms reach one bot, and answers go back to the conversation they came from",
   "keywords": [
     "cordis",
@@ -39,6 +39,11 @@
     "./llm": {
       "types": "./dist/llm.d.ts",
       "default": "./dist/llm.js"
+    },
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./legacy-config.js": {
+      "types": "./dist/legacy-config.d.ts",
+      "default": "./dist/legacy-config.js"
     }
   },
   "files": [
@@ -86,11 +91,6 @@
     "@deepseek-ai/cordis": "^4.0.5",
     "@deepseek-ai/dsh-tools": "^0.2.1-rc.4 || >=0.2.2-rc.1 <0.3.0-0",
     "@deepseek-ai/schemastery": "^3.18.5",
-    "@dsbot-channel/core": "workspace:^",
-    "@dsbot-channel/mail": "workspace:^",
-    "@dsbot-channel/onebot": "workspace:^",
-    "@dsbot-channel/p2p": "workspace:^",
-    "@dsbot-channel/webhook": "workspace:^",
     "@eslint/js": "~10.0.1",
     "@types/node": "~22.20.5",
     "@types/ws": "~8.18.1",
@@ -120,6 +120,11 @@
   "dependencies": {
     "imapflow": "2.10.2",
     "nodemailer": "10.3.1",
-    "ws": "^8.18.0"
+    "ws": "^8.18.0",
+    "@dsbot-channel/core": "workspace:^",
+    "@dsbot-channel/mail": "workspace:^",
+    "@dsbot-channel/onebot": "workspace:^",
+    "@dsbot-channel/p2p": "workspace:^",
+    "@dsbot-channel/webhook": "workspace:^"
   }
 }

@@ -1,32 +1,10 @@
 # dsbot-channel configuration
 
-Configure dsbot-channel adapter links and one optional judge provider. Every key is read at load; a key the plugin does not read fails the mount.
+Configure the gateway: adapter links, delivery, policy, pipeline and one optional judge provider. The transports come from `@dsbot-channel/p2p`, `@dsbot-channel/onebot`, `@dsbot-channel/webhook` and `@dsbot-channel/mail`, each mounted as its own plugin. Every key is read at load; a key the plugin does not read fails the mount.
 
-## Adapter
+## Gateway
 
-```yaml
-config:
-  adapters:
-    - kind: p2p
-      channel: p2p:self
-      botName: self-bot
-      transport:
-        listen: { host: 127.0.0.1, port: 7123 }
-        peers: { peer-a: PEER_A_REFERENCE }
-```
-
-`reply`, `turn`, `policy` and `delivery` may also be written at the top level; an adapter inherits every key it does not write and replaces the whole value of each key it writes, so an array is taken as written and not merged item by item. `pipeline` is a layer of its own: `global` nodes, `maxTurnMs`, `judgeTimeoutMs` and `judgePoints` at the top level, `inherit`, `remove`, `insert` and `override` on an adapter. `events` is read on the adapter only; `impressions` and `identity` only at the top level. The plugin status names the level that supplied each key under `config[].layers`.
-
-| Field | Default | Meaning |
-| --- | --- | --- |
-| `kind` | `p2p` | `p2p`, `onebot`, `webhook`, `mail`, or `x-[a-z0-9-]+` (third-party) |
-| `channel` | required | unique link name; peers see it on the wire |
-| `botName` | off | the bot this link follows; names `botName` or `session` |
-| `transport` | required | per-kind block below: `p2p`, `onebot`, `webhook` or `mail` |
-| `session` | off | one existing session every turn runs in; names `botName` or `session` |
-| `model` | off | `provider/model` of the session the adapter resolves |
-| `status` | `true` | register the read-only status route |
-| `skill` | `true` | register the packaged skill when the host has a skills service |
+The gateway's own config holds the global defaults (`reply`, `turn`, `delivery`, `policy`) and the infrastructure (`pipeline.global`, `identity`, `impressions`, `skill`), listed under Behaviour blocks below. An adapter's `channel`, `botName`, `transport` and any behaviour block it overrides are written on that adapter's plugin entry; the compatibility shell `dsbot-channel` also reads the older `adapters` list, where an entry carries `kind` as well.
 
 `channel` is the adapter's only name. `secret`, `accessToken` and judge `credential` are reference names in the host credentials service, not secrets. Paths are read as POSIX paths; Windows is not supported.
 
@@ -70,7 +48,7 @@ An adapter anchors its turns to exactly one of `botName` and `session`; both or 
 | `turn.impressions.chars` | `400` | notes injected into a turn, `0` to `2000`; `0` injects none |
 | `identity.people` / `identity.bots` | `[]` | nodes `{ id, accounts: [{ kind, instance, accountId }] }`; an account fills `author.personId` |
 
-The impression library is off until a top-level `impressions` block names an absolute `dir`. It keeps short notes about the person a turn answers or about its group; `impression_put`, `impression_get` and `impression_forget` read and write them, `turn.impressions.chars` caps how much goes in front of a turn. `impressions.import` runs once per bot at mount from a file in the host memory format; `path` is absolute, `as.personId` must be a declared person, `as.groupKey` is `<channel>|<sessionKey>` on a mounted channel, it reads bullet lines only, and a second run adds nothing. Notes are injected for `c2c` and `group` turns only; on `p2p` the three tools answer `unsupported`. `impression_put` writes about the counterpart, which needs a `personId`, or with `about: "group"` about its group; `impression_get` takes `about: "group"` too; `impression_forget` takes `all: true` or `about: "group"`. `identity` declares `people` and `bots` nodes of `{ id, accounts: [{ kind, instance, accountId }] }`; ids and accounts appear once, `accounts` may not be empty, a built-in instance must be mounted, a configured p2p peer counts, a third-party kind is only warned about, and a resolved account fills `author.personId`.
+The impression library is off until a top-level `impressions` block names an absolute `dir`. It keeps short notes about the person a turn answers or about its group; `impression_put`, `impression_get` and `impression_forget` read and write them, `turn.impressions.chars` caps how much goes in front of a turn. `impressions.import` runs once per bot at mount from a file in the host memory format; `path` is absolute, `as.personId` must be a declared person, `as.groupKey` is `<channel>|<sessionKey>`; the channel may mount later, the import applies once it does, and a channel still missing at the assembly before the first inbound request records a warning that names it and runs no turn, it reads bullet lines only, and a second run adds nothing. Notes are injected for `c2c` and `group` turns only; on `p2p` the three tools answer `unsupported`. `impression_put` writes about the counterpart, which needs a `personId`, or with `about: "group"` about its group; `impression_get` takes `about: "group"` too; `impression_forget` takes `all: true` or `about: "group"`. `identity` declares `people` and `bots` nodes of `{ id, accounts: [{ kind, instance, accountId }] }`; ids and accounts appear once, `accounts` may not be empty, a built-in instance may mount later: its check runs in the assembly before the first inbound request, and an instance still missing then runs no turn and records a `ConfigError` warning that names it; the binding takes effect once the instance mounts, a configured p2p peer counts, a third-party kind is only warned about, and a resolved account fills `author.personId`.
 
 ## Judge provider
 

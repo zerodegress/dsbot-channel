@@ -1,6 +1,6 @@
 {
   "name": "@dsbot-channel/core",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Core of dsbot-channel: gateway, sessions, pipeline, tools and the adapter registry.",
   "type": "module",
   "main": "dist/index.js",
@@ -15,11 +15,13 @@
       "types": "./dist/*.d.ts",
       "default": "./dist/*.js"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./cordis.patch.yml": "./cordis.patch.yml"
   },
   "files": [
     "dist",
     "assets",
+    "cordis.patch.yml",
     "LICENSE"
   ],
   "license": "MIT",
@@ -41,5 +43,15 @@
   "devDependencies": {
     "@types/node": "~22.20.5",
     "typescript": "~5.9.3"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.0.5",
+    "@deepseek-ai/dsh-tools": "^0.2.1-rc.4 || >=0.2.2-rc.1 <0.3.0-0",
+    "@deepseek-ai/schemastery": "^3.18.5"
   }
 }

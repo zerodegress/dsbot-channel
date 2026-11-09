@@ -216,8 +216,7 @@ describe('a CI run is filtered by its class and sub-action', () => {
         })
       ).status,
     ).toBe(200)
-    await new Promise((resolve) => setTimeout(resolve, 80))
-    expect(turns.snapshot().started).toBe(1)
+    await waitFor(() => turns.snapshot().started === 1, 'the completed run to start a turn')
   })
 })
 
@@ -250,7 +249,8 @@ describe('an issue comment runs a turn and answers there', () => {
     const { ctx, port, judged } = await mount(api.url)
     const response = await post(port, commentPayload, githubHeaders('d-1'))
     expect(response.status).toBe(200)
-    await new Promise((resolve) => setTimeout(resolve, 80))
+    await waitFor(() => judged() === 1, 'the turn to run')
+    await waitFor(() => api.calls.length === 1, 'the reply to be posted')
     expect(judged()).toBe(1)
     expect(api.calls).toHaveLength(1)
     expect(api.calls[0]?.url).toBe('/repos/acme/api/issues/12/comments')
@@ -263,10 +263,10 @@ describe('an issue comment runs a turn and answers there', () => {
     const api = await apiStub()
     const { port, judged } = await mount(api.url)
     expect((await post(port, commentPayload, githubHeaders('same-1'))).status).toBe(200)
+    await waitFor(() => judged() === 1, 'the first turn to run')
     const again = await post(port, commentPayload, githubHeaders('same-1'))
     expect(again.status).toBe(200)
     expect(again.text).toBe('duplicate')
-    await new Promise((resolve) => setTimeout(resolve, 60))
     expect(judged()).toBe(1)
   })
 })
@@ -295,8 +295,7 @@ describe('a webhook action starts no turn unless it is listed', () => {
       'x-github-delivery': 'a-2',
       'x-hub-signature-256': sign(actionPayload),
     })
-    await new Promise((resolve) => setTimeout(resolve, 60))
-    expect(judged()).toBe(1)
+    await waitFor(() => judged() === 1, 'the listed action to start a turn')
   })
 
   test('a ping carries no event at all', async () => {

@@ -318,9 +318,14 @@ export class P2PAdapter implements ChannelAdapter {
       table,
       stats: this.#stats,
       onMessage: (request) => {
-        void ports.onMessage(this.toInbound(request)).then((verdict) => {
-          if (!verdict.ok) this.#options.warn?.(`dsbot-channel: kept ${request.eventId} from ${request.instance} out of a turn: ${verdict.code} ${verdict.reason}`)
-        })
+        void ports
+          .onMessage(this.toInbound(request))
+          .then((verdict) => {
+            if (!verdict.ok) this.#options.warn?.(`dsbot-channel: kept ${request.eventId} from ${request.instance} out of a turn: ${verdict.code} ${verdict.reason}`)
+          })
+          .catch((error: unknown) => {
+            this.#options.warn?.(`dsbot-channel: handing off ${request.eventId} from ${request.instance} failed: ${String(error)}`)
+          })
       },
       onError: (error, request) => {
         this.#options.warn?.(`dsbot-channel: handing off ${request.eventId} from ${request.instance} failed: ${String(error)}`)

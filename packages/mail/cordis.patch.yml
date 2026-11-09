@@ -1,0 +1,3 @@
+- insert:
+    - id: dsbot-channel-mail
+      name: '@dsbot-channel/mail'

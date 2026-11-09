@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-11-09
+
+### Changed
+
+- The five packages are dsh plugins of their own: `@dsbot-channel/core`, `@dsbot-channel/p2p`, `@dsbot-channel/onebot`, `@dsbot-channel/mail` and `@dsbot-channel/webhook` each install and mount independently, each carries its own bundle patch, and each installs from npm with the versions it was built with.
+- `dsbot-channel` is now a compatibility shell: it installs the five packages and keeps the configuration surface and the behavior it had in 0.5.1, so a profile that runs it needs no change.
+- Each adapter plugin takes its own config: a `@dsbot-channel/p2p` entry carries `channel`, `botName` and the p2p `transport`, and `kind` is not written because the package is the kind. The gateway keeps the global defaults (`reply`, `turn`, `delivery`, `policy`) and the infrastructure (`pipeline.global`, `identity`, `impressions`, `skill`).
+- The gateway no longer carries an `adapters` list: every instance comes from the adapter plugin that mounts it, and core reads the registry. The compatibility shell `dsbot-channel` still reads the older `adapters` list and translates it once.
+- One adapter mounts more than once: each entry is an instance with its own `id` and `channel`; two entries with the same `channel` fail the mount and name both sources.
+- An adapter mounted after the gateway joins the bot scope and answers its turns, so mounting order no longer decides whether a channel can answer.
+- An `identity` account may name an adapter instance that mounts later: the check runs before the first request instead of while the gateway mounts, and a name that is still unmounted then leaves the message without a turn and reports the missing instance.
+- An `impressions.import.as.groupKey` may name a channel that mounts later: the import runs once that channel mounts, and a channel that is still unmounted at the first request leaves the message without a turn and reports it.
+
+### Removed
+
+- The transports no longer ship inside `dsbot-channel`; they come from the five packages.
+
 ## [0.6.0] - 2026-11-09
 
 ### Added

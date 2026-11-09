@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { URL, fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -32,8 +32,12 @@ if (bundling.length > 0) {
   process.exit(1)
 }
 
-if (!names.includes('index.js') || (pkg.dsh !== undefined && !names.some((name) => name.startsWith('registry-plugin-')))) {
-  console.error(`verify:dist: ${label} expected dist/index.js and dist/registry-plugin-*.js`)
+const patch = pkg.dsh?.bundle?.patch
+if (
+  !names.includes('index.js') ||
+  (typeof patch === 'string' && !existsSync(join(base, patch)))
+) {
+  console.error(`verify:dist: ${label} expected dist/index.js and its bundle patch ${String(patch)}`)
   process.exit(1)
 }
 

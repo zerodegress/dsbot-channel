@@ -1,4 +1,5 @@
 import type { AdapterFactory, AdapterMount } from '@dsbot-channel/core/adapter-registry.js'
+import { makeAdapterPlugin } from '@dsbot-channel/core/adapter-plugin.js'
 import { ConfigError, assertBindHost } from '@dsbot-channel/core/config.js'
 import { OneBotAdapter } from './adapter.js'
 import type { OneBotAdapterConfig } from './adapter.js'
@@ -239,3 +240,14 @@ export function parseOneBotConfig(mount: AdapterMount): OneBotAdapterConfig {
 
 export const createOneBotAdapter: AdapterFactory = (mount, options) => new OneBotAdapter(parseOneBotConfig(mount), options)
 
+
+const adapter = makeAdapterPlugin({
+  name: 'dsbot-channel/onebot',
+  kind: 'onebot',
+  factory: createOneBotAdapter,
+  check: parseOneBotConfig,
+})
+export const Config = adapter.Config
+export const apply = adapter.apply
+export const plugin = adapter.plugin
+export default adapter.plugin

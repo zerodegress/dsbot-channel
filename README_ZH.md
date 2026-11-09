@@ -17,19 +17,53 @@ ds-bot 的消息网关：多个外部平台的事件进到同一个 Bot，回答
 
 ## 安装
 
-在 dsh 界面里安装，或在终端里：
+每个包都是独立的 dsh 插件：`@dsbot-channel/core`、`@dsbot-channel/p2p`、`@dsbot-channel/onebot`、`@dsbot-channel/mail`、`@dsbot-channel/webhook` 各自安装、各自挂载，各带自己的 bundle patch。在 dsh 界面里或终端里装 profile 用到的：
+
+```sh
+dsh plugin --profile ds-bot add @dsbot-channel/core @dsbot-channel/p2p
+```
+
+`dsbot-channel` 是兼容壳：它带上五个包，并保留下面的配置面，已经在跑它的 profile 不用改。新 profile 装 adapter 要用的那几个包：
 
 ```sh
 dsh plugin --profile ds-bot add dsbot-channel
 ```
 
+从 0.5.1 升级：直接装 0.7.0。0.6.0 的包在本仓库外装不上。
+
 从源码构建：`pnpm install`，再 `pnpm build`。
 
 ## 配置
 
-通过 bundle patch 在 profile 里挂载。出厂启用但没有 adapter，不配就一直空闲。
+每个包都通过自己的 bundle patch 挂载。adapter 包自带 `config`：一条 patch entry 就是一个实例，`kind` 不写，包本身就是 kind。
+
+```yaml
+- id: dsbot-channel-p2p
+  name: '@dsbot-channel/p2p'
+  config:
+    channel: p2p:self
+    botName: self-bot
+    transport:
+      listen: { host: 127.0.0.1, port: 7123 }
+      peers: { peer-a: PEER_A_REFERENCE }
+```
+
+同一个 adapter 可以挂多份：每条 entry 独立 `id` 与 `channel`。
+
+```yaml
+- id: dsbot-channel-p2p-a
+  name: '@dsbot-channel/p2p'
+  config: { channel: p2p:a, botName: bot-a, transport: { listen: { host: 127.0.0.1, port: 7123 }, peers: { peer-b: PEER_B_REFERENCE } } }
+- id: dsbot-channel-p2p-b
+  name: '@dsbot-channel/p2p'
+  config: { channel: p2p:b, botName: bot-b, transport: { listen: { host: 127.0.0.1, port: 7124 }, peers: { peer-a: PEER_A_REFERENCE } } }
+```
+
+同一个 `channel` 声明两次会让挂载失败，并指出两个来源。 adapter 包需要 `@dsbot-channel/core` 提供注册表与网关；只挂 adapter 会停在 pending，日志指明缺 `dsbot-channel.registry`。网关只保留全局默认（`reply`、`turn`、`delivery`、`policy`）与基础设施（`pipeline.global`、`identity`、`impressions`、`skill`）。
 
 ## 适配
+
+兼容壳 `dsbot-channel` 仍读旧的 `adapters` 列表（已标废弃），这是唯一还读它的地方：
 
 ```yaml
 config:
@@ -45,14 +79,14 @@ config:
 
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
-| `kind` | `p2p` | `p2p`、`onebot`、`webhook`、`mail`，第三方传输用 `x-[a-z0-9-]+` |
+| `kind` | `p2p` | 仅旧列表：`p2p`、`onebot`、`webhook`、`mail`，第三方传输用 `x-[a-z0-9-]+` |
 | `channel` | required | 链路唯一名字，对端在线上也看到它 |
 | `botName` | off | 这条链路跟随的 Bot；`botName` 与 `session` 二选一 |
+| `anchor` | `bot` | `bot` 跟随 Bot 当前段；`session` 钉住 `session` 指定的会话 |
 | `transport` | required | 按 kind 的配置块，见「对端」「OneBot」「Webhook」与「邮件」 |
 | `session` | off | 一个已有会话，所有回合都跑在里面；`botName` 与 `session` 二选一 |
 | `model` | off | adapter 解析出的会话使用 `provider/model` |
 | `status` | `true` | 注册只读状态路由 |
-| `skill` | `true` | 宿主有 skills 服务时注册包内技能 |
 
 一个 adapter 的回合只锚定 `botName` 与 `session` 中的一个：两个都写或都不写，挂载失败。`botName` 跟随该 Bot 的当前段，每个回合都从宿主名册 `$DSH_HOME/bot/state.json` 读取（未设 `DSH_HOME` 时为 `~/.dsh/bot/state.json`），所以 Bot 换段后自动跟到新段。名字先按 name、再按 id 精确匹配，只有都不中时才忽略大小写，所以 `botName: seal` 能匹配名为 `Seal` 的记录；同一步命中多个条目时以 `session_ambiguous` 失败。配置里的 `botName` 就是对端寻址用的名字：入站 `p2p` 请求的 `to` 必须与它原样相等，出站回合的 `sender` 也原样发出，不会换成名册里的写法。名册不存在时静默沿用上次解析出的会话，没有可用会话时该回合以 `session_unresolved` 失败并只警告一次；名册读不出来时警告一次并沿用上次的会话，没有可用会话时该回合失败。`session` 钉住一个已有会话：挂载期与每个回合都会校验，Bot 已离开该段时为 `session_stale`，名册里没有该段时为 `session_unknown`。同一个 Bot 只能有一种锚定：钉住已被另一个 adapter 跟随的 Bot 的会话，挂载被拒；挂载时名册读不出来则回合以 `session_anchor_conflict` 失败。`cwd` 与 `agentPreset` 不是配置键：adapter 不再创建会话，写任一都会让挂载失败。adapter 的内部身份是 `botName`，钉住 `session` 时是 `channel`；钉住的 adapter 在挂载时定一次 wire 名——名册可读时取会话所属 Bot 的 `name`，读不到时取 `channel`——之后每个回合都用它校验入站 `to`、用它填出站 `sender`，Bot 换段也不改。同一 adapter 的回合串行执行，`model` 对每个解析出的会话只选一次。
 
@@ -411,9 +445,9 @@ config:
 
 ## 身份与印象库
 
-`identity` 是顶层块，含 `people` 与 `bots` 两个列表。每个节点是 `{ id, accounts: [{ kind, instance, accountId }] }`；节点 id 与账号都只能出现一次，`accounts` 不能为空。内置 kind 的账号必须指向已挂载的实例，已配置的 p2p 对端也算；第三方 kind 只警告。解析到的账号会被写入 `author.personId`。
+`identity` 是顶层块，含 `people` 与 `bots` 两个列表。每个节点是 `{ id, accounts: [{ kind, instance, accountId }] }`；节点 id 与账号都只能出现一次，`accounts` 不能为空。内置 kind 的账号可以指向稍后才挂上的实例：校验推迟到首个入站请求前的装配阶段；到那时仍找不到实例，该消息不产生回合，并记一条点名缺失实例的 `ConfigError` 警告。绑定保留，实例一挂上就生效。已配置的 p2p 对端也算；第三方 kind 只警告。解析到的账号会被写入 `author.personId`。
 
-`impressions.dir` 是笔记根目录的绝对路径，不配它印象库就关闭。`impressions.import` 在挂载时为每个 bot 跑一次：`{ path, as: { personId } }` 或 `{ path, as: { groupKey } }`；`path` 必须是绝对路径，`personId` 必须是已声明的人、不能是 bot，`groupKey` 是已挂载通道上群会话的 `<channel>|<sessionKey>`。它只读 bullet 行，放不下的会警告但不挡挂载；再跑一次不会新增任何记录。
+`impressions.dir` 是笔记根目录的绝对路径，不配它印象库就关闭。`impressions.import` 在挂载时为每个 bot 跑一次：`{ path, as: { personId } }` 或 `{ path, as: { groupKey } }`；`path` 必须是绝对路径，`personId` 必须是已声明的人、不能是 bot，`groupKey` 是群会话的 `<channel>|<sessionKey>`；这条通道可以稍后才挂上，挂上后 import 即生效；到首个入站请求前的装配阶段仍找不到通道时，记一条点名它的警告，该消息不产生回合。它只读 bullet 行，放不下的会警告但不挡挂载；再跑一次不会新增任何记录。
 
 `turn.impressions.chars` 限制放在回合前的笔记量：默认 `400`，范围 `0`–`2000`，`0` 关闭注入。笔记只对 `c2c` 与 `group` 回合注入，`p2p` 从不注入，且在那里三个工具都返回 `unsupported`。`impression_put` 写本回合对端（该账号需有 `personId`），带 `about: "group"` 时写本群；`impression_get` 读该对端在 `c2c`、`group` 或 `cross` 中的一个分区，带 `about: "group"` 时读群存档；`impression_forget` 按 id 删，`all: true` 时删掉关于该对端的全部，带 `about: "group"` 时删本群。
 

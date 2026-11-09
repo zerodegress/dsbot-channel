@@ -1,0 +1,3 @@
+- insert:
+    - id: dsbot-channel-onebot
+      name: '@dsbot-channel/onebot'
