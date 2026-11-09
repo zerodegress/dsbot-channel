@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A `webhook` adapter answers an event authored by an account in `transport.bots` by default: a webhook call is not group speech, so its own accounts need no `policy.groupBots: answer` to be heard. `p2p`, `onebot` and `mail` keep `whenMentioned`.
 - `send_file` takes exactly one of an http(s) url or a handle this instance received; a handle goes back only from the turn and to the channel that received it, and a url still needs `transport.fileFromUrl`.
 - Every message a turn reads starts with a bracketed line naming its channel, scope, peer, author and the message it answers; `body.text` is the raw text for every adapter, and the p2p excerpt stays in adapter meta.
 - Every push and media tool now states where `channel` and `target` may be omitted: only inside a turn started by a channel message. Outside such a turn the call fails with `no_source` or `no_target`, and every error names the next step, such as a link in a text message, a handle this instance received, or `transport.fileFromUrl`.

@@ -146,7 +146,7 @@ config:
 | `transport.dialect` | `auto` | `github`, `forgejo`, or `auto` to read it from the request headers; a request naming the other dialect gets 400 |
 | `transport.api` | `https://api.github.com` | base URL of the comment api |
 | `transport.login` | required | the bot's own login, used for `@` mentions |
-| `transport.bots` | `[]` | logins counted as bot speech |
+| `transport.bots` | `[]` | logins counted as bot speech; their events are answered without a mention check, since a webhook call is not group speech |
 | `transport.repos` | `[]` | optional `owner/repo` allow list |
 
 An issue comment, a review comment, or a pull request review that carries a body runs a turn, and the answer is posted as a comment on the same issue. Events that are not comments, such as `issues`, `pull_request`, `push`, `release` and CI runs, are `action` events: each carries a one line summary and starts no turn unless its class is listed in `events.turn` (`action.push`, `action.ci`, `action.issues`, …). A ping or installation event is answered with 200 and dropped before the gateway. A request whose signature does not verify is refused with 401 and never reaches the gateway; one that verifies but names no event header is refused with 400; a repeated delivery, or the same comment under a new delivery, runs once. The answer is the only thing this adapter writes: it never edits or closes anything.
@@ -283,7 +283,7 @@ An inbound message goes through three steps: the adapter drops a duplicate, the 
 | Policy key | Default | What it decides |
 | --- | --- | --- |
 | `policy.requireMention` | `false` | a group message must name the bot or everyone; a transport that cannot tell mentions (`p2p`, `mail`) refuses this at mount |
-| `policy.groupBots` | `whenMentioned` | how another bot's group message is treated: `whenMentioned`, `silent` or `answer` |
+| `policy.groupBots` | `whenMentioned`; `answer` for a `webhook` adapter | how another bot's group message is treated: `whenMentioned`, `silent` or `answer`; a webhook call is not group speech, so a login in `transport.bots` is answered unless this is set |
 | `policy.relayLimit` / `policy.relayResetMs` | `3` / `300000` | how many turns in a row one peer may hold, and the idle time that resets it |
 | `policy.deny.words` / `policy.deny.regexes` | `[]` | substrings and regular expressions that refuse a message; matching is case-insensitive |
 | `policy.allow.peers` | `[]` | `source.peer` values an `allow` node matches; a match allows the message and ends the chain |

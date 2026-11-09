@@ -396,3 +396,20 @@ describe('an OneBot link that carries no media or history yet', () => {
     expect(mounted.calls[0]!.body).toEqual({ group_id: '30003', file: 'https://example.test/a.txt', name: 'a.txt' })
   })
 })
+
+describe('a group message from an account in bots', () => {
+  const plain = (messageId: number) => event({ message_id: messageId, message: [{ type: 'text', data: { text: 'hello' } }] })
+
+  test('is refused as bot-speaker by default', async () => {
+    const mounted = await mount({}, ['20002'])
+    expect(await post(mounted.port, plain(41))).toBe(204)
+    await drain()
+    expect(mounted.prompted).toHaveLength(0)
+  })
+
+  test('is answered when the profile says groupBots answer', async () => {
+    const mounted = await mount({ groupBots: 'answer' }, ['20002'])
+    expect(await post(mounted.port, plain(42))).toBe(204)
+    await waitFor(() => mounted.prompted.length === 1)
+  })
+})

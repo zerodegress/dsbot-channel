@@ -7,6 +7,7 @@ import { Context } from '@deepseek-ai/cordis'
 import entry from 'dsbot-channel'
 import { registryPlugin } from '@meta/registry-plugin.js'
 import { staticCredentials } from '@dsbot-channel/p2p/p2p-secrets.js'
+import { waitFor } from './wait.js'
 
 const SECRET = 'hook-value'
 const TOKEN = 'token-value'
@@ -46,6 +47,8 @@ interface MountOptions {
   dialect?: string
   judge?: (event: unknown, context: unknown) => Promise<{ score: number; reason?: string }>
   pipeline?: Record<string, unknown>[]
+  bots?: string[]
+  policy?: Record<string, unknown>
 }
 
 async function mount(api: string, options: MountOptions = {}): Promise<{ ctx: Context; port: number; judged: () => number }> {
@@ -89,7 +92,7 @@ async function mount(api: string, options: MountOptions = {}): Promise<{ ctx: Co
         kind: 'webhook',
         channel: 'gh:acme/api',
         botName: 'bot-a',
-        policy: {},
+        policy: options.policy ?? {},
         ...(options.events === undefined ? {} : { events: options.events }),
         transport: {
           listen: { host: '127.0.0.1', port: 0 },
@@ -98,6 +101,7 @@ async function mount(api: string, options: MountOptions = {}): Promise<{ ctx: Co
           api,
           login: 'acme-bot',
           ...(options.dialect === undefined ? {} : { dialect: options.dialect }),
+          ...(options.bots === undefined ? {} : { bots: options.bots }),
         },
       },
     ],
@@ -338,5 +342,48 @@ describe('the dialect a profile names is enforced', () => {
     expect(response.status).toBe(400)
     expect(judged()).toBe(0)
     expect(statusOf(ctx).adapters[0]?.counters.dialectFallback).toBe(1)
+  })
+})
+
+describe('a webhook event authored by an account in bots', () => {
+  const pushPayload = (login: string): string =>
+    JSON.stringify({
+      repository: repo,
+      ref: 'refs/heads/main',
+      head_commit: { message: 'fix: the thing' },
+      sender: { login, type: 'User' },
+    })
+
+  const pushHeaders = (delivery: string, body: string) => ({
+    'x-github-event': 'push',
+    'x-github-delivery': delivery,
+    'x-hub-signature-256': sign(body),
+  })
+
+  test('is answered by default, because a webhook call is not group speech', async () => {
+    const api = await apiStub()
+    const { ctx, port } = await mount(api.url, { bots: ['ci-bot'], events: { turn: ['action.push'] } })
+    const turns = ctx.get('dsbot-channel.turns') as { snapshot(): { started: number } }
+    const body = pushPayload('ci-bot')
+
+    expect((await post(port, body, pushHeaders('push-bot-1', body))).status).toBe(200)
+    await waitFor(() => turns.snapshot().started === 1, 'the bot-authored push to start a turn')
+    expect(turns.snapshot().started).toBe(1)
+  })
+
+  test('an explicit groupBots still decides, and silent refuses it', async () => {
+    const api = await apiStub()
+    const { ctx, port } = await mount(api.url, {
+      bots: ['ci-bot'],
+      events: { turn: ['action.push'] },
+      policy: { groupBots: 'silent' },
+    })
+    const turns = ctx.get('dsbot-channel.turns') as { snapshot(): { started: number } }
+    const body = pushPayload('ci-bot')
+
+    const refused = await post(port, body, pushHeaders('push-bot-2', body))
+    expect(refused.status).toBe(202)
+    expect(refused.text).toContain('bot-speaker')
+    expect(turns.snapshot().started).toBe(0)
   })
 })
