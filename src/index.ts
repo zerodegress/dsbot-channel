@@ -1,4 +1,3 @@
-import type { Context } from '@deepseek-ai/cordis'
 import { inject, name } from '@dsbot-channel/core'
 import { applyWithSkill } from '@dsbot-channel/core/plugin.js'
 import { REGISTRY_SERVICE } from '@dsbot-channel/core/adapter-registry.js'
@@ -12,7 +11,10 @@ export { createMailAdapter, parseMailConfig, MailAdapter } from '@dsbot-channel/
 export { mapMail } from '@dsbot-channel/mail/mapping.js'
 export { registryPlugin } from './registry-plugin.js'
 
-export const apply = (ctx: Context, raw: unknown): Promise<void> => {
+/** The context shape core's own types were built against, so the host's copy may differ. */
+type Ctx = Parameters<typeof applyWithSkill>[0]
+
+export const apply = (ctx: Ctx, raw: unknown): Promise<void> => {
   const profile = (raw ?? {}) as Record<string, unknown>
   const legacy = profile.adapters
   const rest = { ...profile }
