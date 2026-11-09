@@ -47,9 +47,41 @@ export function checkAdapterKind(kind: string): void {
   }
 }
 
+/** The service an adapter plugin hands its own configured instance to; the gateway mounts or queues it. */
+export const MOUNT_SERVICE = 'dsbot-channel.mount'
+
+/** One adapter a plugin configured for itself: everything `AdapterConfig` carries except `kind` (the plugin fills it). */
+export interface RegisteredAdapter {
+  kind: string
+  channel: string
+  botName?: string | undefined
+  anchor?: 'bot' | 'session' | undefined
+  session?: string | undefined
+  model?: string | undefined
+  reply?: unknown
+  turn?: unknown
+  delivery?: unknown
+  policy?: unknown
+  pipeline?: unknown
+  events?: unknown
+  status?: boolean | undefined
+  transport?: Record<string, unknown> | undefined
+}
+
 /** One context's transports: a third-party plugin and the gateway share this instance, no module state. */
 export class AdapterRegistry {
   readonly #factories = new Map<string, AdapterFactory>()
+  readonly #instances: RegisteredAdapter[] = []
+
+  /** Queues one configured instance; the gateway drains it at start. */
+  addInstance(instance: RegisteredAdapter): void {
+    this.#instances.push(instance)
+  }
+
+  /** Hands the gateway every queued instance. */
+  takeInstances(): RegisteredAdapter[] {
+    return this.#instances.splice(0)
+  }
 
   /** Lets a third-party transport offer itself; its kind must stay in the `x-` namespace. One call per kind. */
   register(kind: string, factory: AdapterFactory): void {

@@ -1,5 +1,5 @@
-import { REGISTRY_SERVICE } from '@dsbot-channel/core/adapter-registry.js'
-import type { AdapterFactory, AdapterMount, AdapterRegistry } from '@dsbot-channel/core/adapter-registry.js'
+import type { AdapterFactory, AdapterMount } from '@dsbot-channel/core/adapter-registry.js'
+import { makeAdapterPlugin } from '@dsbot-channel/core/adapter-plugin.js'
 import { ConfigError } from '@dsbot-channel/core/config.js'
 import { MailAdapter } from './adapter.js'
 import type { MailConfig } from './adapter.js'
@@ -111,19 +111,13 @@ export const createMailAdapter: AdapterFactory = (mount, options) => new MailAda
 export { MailAdapter }
 export type { MailConfig }
 
-export const plugin = {
+const adapter = makeAdapterPlugin({
   name: 'dsbot-channel/mail',
-  inject: [REGISTRY_SERVICE],
-  apply(ctx: { get(key: string): unknown }): void {
-    const registry = ctx.get(REGISTRY_SERVICE) as AdapterRegistry | undefined
-    if (registry === undefined) {
-      throw new ConfigError(
-        '@dsbot-channel/mail needs the registry from @dsbot-channel/core; mount its registry plugin first',
-        [],
-      )
-    }
-    if (registry.has('mail')) return
-    registry.builtin('mail', createMailAdapter)
-  },
-}
-export default plugin
+  kind: 'mail',
+  factory: createMailAdapter,
+  check: parseMailConfig,
+})
+export const Config = adapter.Config
+export const apply = adapter.apply
+export const plugin = adapter.plugin
+export default adapter.plugin

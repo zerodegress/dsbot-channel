@@ -1,5 +1,5 @@
-import { REGISTRY_SERVICE } from '@dsbot-channel/core/adapter-registry.js'
-import type { AdapterFactory, AdapterMount, AdapterRegistry } from '@dsbot-channel/core/adapter-registry.js'
+import type { AdapterFactory, AdapterMount } from '@dsbot-channel/core/adapter-registry.js'
+import { makeAdapterPlugin } from '@dsbot-channel/core/adapter-plugin.js'
 import { ConfigError, assertBindHost } from '@dsbot-channel/core/config.js'
 import { OneBotAdapter } from './adapter.js'
 import type { OneBotAdapterConfig } from './adapter.js'
@@ -241,19 +241,13 @@ export function parseOneBotConfig(mount: AdapterMount): OneBotAdapterConfig {
 export const createOneBotAdapter: AdapterFactory = (mount, options) => new OneBotAdapter(parseOneBotConfig(mount), options)
 
 
-export const plugin = {
+const adapter = makeAdapterPlugin({
   name: 'dsbot-channel/onebot',
-  inject: [REGISTRY_SERVICE],
-  apply(ctx: { get(key: string): unknown }): void {
-    const registry = ctx.get(REGISTRY_SERVICE) as AdapterRegistry | undefined
-    if (registry === undefined) {
-      throw new ConfigError(
-        '@dsbot-channel/onebot needs the registry from @dsbot-channel/core; mount its registry plugin first',
-        [],
-      )
-    }
-    if (registry.has('onebot')) return
-    registry.builtin('onebot', createOneBotAdapter)
-  },
-}
-export default plugin
+  kind: 'onebot',
+  factory: createOneBotAdapter,
+  check: parseOneBotConfig,
+})
+export const Config = adapter.Config
+export const apply = adapter.apply
+export const plugin = adapter.plugin
+export default adapter.plugin

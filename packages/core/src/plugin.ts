@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import Schema from '@deepseek-ai/schemastery'
-import { REGISTRY_SERVICE, checkAdapterKind } from './adapter-registry.js'
-import type { AdapterRegistry } from './adapter-registry.js'
+import { MOUNT_SERVICE, REGISTRY_SERVICE, checkAdapterKind } from './adapter-registry.js'
+import type { AdapterRegistry, RegisteredAdapter } from './adapter-registry.js'
 import type { AdapterMount } from './adapter-registry.js'
 import { budgetVerdictOf, buildPipeline } from './build-pipeline.js'
 import type { PipelineDeps } from './build-pipeline.js'
@@ -175,6 +175,7 @@ const nodeSpecSchema = Schema.object({
   when: Schema.any(),
 })
 
+
 const layerSchema = Schema.object({
   inherit: Schema.string(),
   remove: Schema.array(Schema.string()).default([]),
@@ -199,34 +200,7 @@ const layerSchema = Schema.object({
   override: Schema.dict(Schema.any()).default({}),
 })
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
-export const Config: any = Schema.object({
-  pipeline: Schema.object({
-    global: Schema.array(nodeSpecSchema).default([]),
-    maxTurnMs: Schema.number().default(DEFAULT_PIPELINE.maxTurnMs),
-    judgeTimeoutMs: Schema.number().default(DEFAULT_PIPELINE.judgeTimeoutMs),
-    judgePoints: Schema.number().default(DEFAULT_PIPELINE.judgePoints),
-  }).default({}),
-  /** Nested shape, enum and regex checks live in reply-config; this schema only claims the key. */
-  reply: Schema.any(),
-  identity: Schema.any(),
-  impressions: Schema.any(),
-  skill: Schema.boolean().default(true),
-  policy: Schema.any(),
-  delivery: Schema.any(),
-  turn: Schema.object({
-    coalesceMs: Schema.number(),
-    maxBatch: Schema.number(),
-    maxChars: Schema.number(),
-    context: Schema.object({
-      messages: Schema.number(),
-      chars: Schema.number(),
-    }),
-    impressions: Schema.any(),
-  }),
-  adapters: Schema
-    .array(
-      Schema.object({
+const adapterSchema = Schema.object({
         kind: Schema.string().default('p2p'),
         channel: Schema.string().required(),
         botName: Schema.string(),
@@ -259,9 +233,33 @@ export const Config: any = Schema.object({
         events: Schema.object({ turn: Schema.array(Schema.string()).default([]) }).default({}),
         status: Schema.boolean().default(true),
         transport: Schema.any(),
-      }),
-    )
-    .default([]),
+})
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export const Config: any = Schema.object({
+  pipeline: Schema.object({
+    global: Schema.array(nodeSpecSchema).default([]),
+    maxTurnMs: Schema.number().default(DEFAULT_PIPELINE.maxTurnMs),
+    judgeTimeoutMs: Schema.number().default(DEFAULT_PIPELINE.judgeTimeoutMs),
+    judgePoints: Schema.number().default(DEFAULT_PIPELINE.judgePoints),
+  }).default({}),
+  /** Nested shape, enum and regex checks live in reply-config; this schema only claims the key. */
+  reply: Schema.any(),
+  identity: Schema.any(),
+  impressions: Schema.any(),
+  skill: Schema.boolean().default(true),
+  policy: Schema.any(),
+  delivery: Schema.any(),
+  turn: Schema.object({
+    coalesceMs: Schema.number(),
+    maxBatch: Schema.number(),
+    maxChars: Schema.number(),
+    context: Schema.object({
+      messages: Schema.number(),
+      chars: Schema.number(),
+    }),
+    impressions: Schema.any(),
+  }),
 })
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
@@ -771,7 +769,7 @@ interface RawChannelConfig extends Omit<ChannelConfig, 'adapters'> {
 
 /** Reads each adapter's anchor once: exactly one of botName and session, and no removed fields. */
 export function normalizeConfig(config: RawChannelConfig): ChannelConfig {
-  const adapters = config.adapters.map((adapter, index) => {
+  const adapters = (config.adapters ?? []).map((adapter, index) => {
     const path = (field: string): string[] => ['adapters', String(index), field]
     for (const field of ['cwd', 'agentPreset'] as const) {
       if (adapter[field] === undefined) continue
@@ -882,6 +880,13 @@ export async function applyWithSkill(ctx: Context, raw: unknown, skillFile: URL)
   return applyWith(ctx, raw, {}, skillFile)
 }
 
+/** Fills the defaults a plugin-configured instance leaves out, so both paths mount the same way. */
+function toAdapterConfig(one: RegisteredAdapter): AdapterConfig {
+  const validated = validateConfig<RawAdapterConfig>(adapterSchema, one)
+  const normalized = normalizeConfig({ adapters: [validated] } as unknown as RawChannelConfig).adapters[0]!
+  return { ...normalized, kind: one.kind }
+}
+
 async function applyWith(
   ctx: Context,
   raw: unknown,
@@ -899,14 +904,16 @@ async function applyWith(
     )
   }
   const config = readConfig(raw)
+  const instanceRaw = registry.takeInstances()
+  const instanceConfigs = instanceRaw.map(toAdapterConfig)
+  const mounts: AdapterConfig[] = [...instanceConfigs]
+  const writtenRaw = [...instanceRaw]
+  const effective = { ...config, adapters: mounts }
   const warn = createWarn(ctx)
   const roster = await loadRoster(warn)
-  await checkAnchors(config, roster, warn)
-  const writtenAdapters = Array.isArray((raw as { adapters?: unknown } | null)?.adapters)
-    ? ((raw as { adapters: Record<string, unknown>[] }).adapters ?? [])
-    : []
+  await checkAnchors(effective, roster, warn)
   const written = (adapter: AdapterConfig): Record<string, unknown> | undefined =>
-    writtenAdapters[config.adapters.indexOf(adapter)]
+    writtenRaw[mounts.indexOf(adapter)] as Record<string, unknown> | undefined
   const rawProfile = (raw ?? {}) as { reply?: unknown; turn?: unknown; policy?: unknown; delivery?: unknown }
   registerSkill(ctx, config.skill !== false, warn, skillFile)
   const flushFailures = { count: 0 }
@@ -928,15 +935,15 @@ async function applyWith(
   }
   checkPipelineSettings(settings)
   checkTurnSettings(config.turn as Parameters<typeof checkTurnSettings>[0])
-  checkPipelineScopes(config, warn, written, rawProfile.policy)
-  const bots = botScopes(config, written, rawProfile.policy)
+  checkPipelineScopes(effective, warn, written, rawProfile.policy)
+  const bots = botScopes(effective, written, rawProfile.policy)
   const pipelines = new SessionPipelines({ bots })
-  const channels = mountAdapters(
-    config,
+  const channels: MountedChannel[] = mountAdapters(
+    effective,
     settings,
     warn,
     registry,
-    (index) => writtenAdapters[index],
+    (index) => writtenRaw[index] as Record<string, unknown> | undefined,
     rawProfile.policy,
     roster,
   )
@@ -1023,7 +1030,7 @@ async function applyWith(
     | ReturnType<typeof createImpressionGet>
     | ReturnType<typeof createImpressionForget>
   const tools = ctx.get('tools') as { register: (definition: AnyTool) => () => void } | undefined
-  if (config.adapters.some((adapter) => replyOf(adapter).possibleTool) && (tools === undefined || typeof tools.register !== 'function')) {
+  if (mounts.some((adapter) => replyOf(adapter).possibleTool) && (tools === undefined || typeof tools.register !== 'function')) {
     throw new ConfigError('the tools service is required when a profile can choose tool mode', ['reply'])
   }
   if (impressionsConfig !== undefined && (tools === undefined || typeof tools.register !== 'function')) {
@@ -1044,15 +1051,14 @@ async function applyWith(
     forgetSession: (botName: string, key: string) => pipelines.forgetSession(botName, key),
     pipelineFor: (botName: string, key?: string) => pipelines.pipelineFor(botName, key),
   })
-  if (config.adapters.length === 0) return
-  const credentials = ctx.get('credentials') as
-    | { resolve?: (reference: string) => Promise<{ value: string } | undefined> }
-    | undefined
-  if (typeof credentials?.resolve !== 'function') {
+  const credentials = ctx.get('credentials') as {
+    resolve?: (reference: string) => Promise<{ value: string } | undefined>
+  }
+  if (mounts.length > 0 && typeof credentials?.resolve !== 'function') {
     throw new ConfigError('the credentials service is required to resolve peer secrets', ['adapters'])
   }
-  const controller = ctx.get('sessionController') as SessionControllerLike | undefined
-  if (controller === undefined || typeof controller.prompt !== 'function') {
+  const controller = ctx.get('sessionController') as SessionControllerLike
+  if (mounts.length > 0 && (controller === undefined || typeof controller.prompt !== 'function')) {
     throw new ConfigError('the sessionController service is required to run peer messages', ['adapters'])
   }
   const observe = (listener: (sessionId: string, event: SessionEventLike) => void): (() => void) =>
@@ -1357,217 +1363,174 @@ async function applyWith(
     selections.clear()
     started.length = 0
   }, 'dsbot-channel: peer listeners')
-  try {
-    for (const channel of channels) {
-      const { config: adapter, adapter: transport } = channel
-      const anchor = new SessionAnchor({
-        channel: adapter.channel,
-        ...(adapter.anchor === 'session' ? { session: adapter.session as string } : { botName: adapter.botName }),
-        adapterIndex: channel.index,
-        followed: config.adapters.filter((one) => one.anchor === 'bot').map((one) => one.botName),
-        warn,
-      })
-      const sessions = new PeerSessions({
-        controller,
-        observe,
-        anchor,
-        warn,
-        ...(channel.model === undefined ? {} : { model: channel.model }),
-      })
-      runtimes.push(sessions)
-      selections.set(adapter.channel, sessions)
-      const writtenBlock = written(adapter)
-      const turnLayer = mergeLayer(rawProfile.turn, writtenBlock?.turn, 'turn')
-      const deliveryLayer = mergeLayer(rawProfile.delivery, writtenBlock?.delivery, 'delivery')
-      const delivery = compileDelivery(deliveryLayer.merged, (key) =>
-        deliveryLayer.layers[`delivery.${key}`] === 'adapter'
-          ? ['adapters', String(channel.index), 'delivery', key]
-          : ['delivery', key],
-      )
-      const turnSettings = checkTurnSettings(turnLayer.merged as Parameters<typeof checkTurnSettings>[0])
-      const context = new ContextBuffer(turnSettings.context)
-      const windows = new TurnWindows<InboundMessage>(
-        { now: clock, setTimer, clearTimer },
-        { limits: { maxBatch: turnSettings.maxBatch, maxChars: turnSettings.maxChars }, windowMs: turnSettings.coalesceMs },
-      )
-      windowBuffers.push(windows)
-      const mergedPolicy = effectivePolicy(rawProfile.policy, writtenBlock?.policy)
-      const compiled = compilePolicy(mergedPolicy)
-      const policyBlock = mergedPolicy as PolicySettings
-      const replyBlock = mergeLayer(rawProfile.reply, writtenBlock?.reply, 'reply')
-      const policyLayer = mergeLayer(rawProfile.policy, writtenBlock?.policy, 'policy')
-      configLayers.push({
-        channel: adapter.channel,
-        layers: { ...replyBlock.layers, ...turnLayer.layers, ...policyLayer.layers, ...deliveryLayer.layers },
-      })
-      const budget = policyBlock.budget
-      const ledger = budget === undefined ? undefined : createLedger(budget, { points: { judge: settings.judgePoints } })
-      if (!ledgers.some((one) => one.bot === adapter.botName)) ledgers.push({ bot: adapter.botName, ledger })
-      const mentionCapable = transport.capabilities.mention === true
-      const declaredGroupBots = policyBlock.groupBots
-      const wantedGroupBots: GroupBotPolicy = declaredGroupBots ?? (transport.kind === 'webhook' ? 'answer' : 'whenMentioned')
-      const groupBots: GroupBotPolicy =
-        wantedGroupBots === 'whenMentioned' && !mentionCapable ? 'silent' : wantedGroupBots
-      const runtime: ChannelRuntime = {
-        channel,
-        sessions,
-        gate: new InboundGate({
-          loop: { relayLimit: policyBlock.relayLimit, relayResetMs: policyBlock.relayResetMs },
-          requireMention: policyBlock.requireMention === true,
-          groupBots,
-          ledger,
-        }),
-        billing: new TurnBilling({ ledger }),
-        deps: bots.get(adapter.botName)?.deps ?? compiled.deps,
-        reply: replyOf(adapter),
-        turn: turnSettings,
-        context,
-        delivery,
-        mentionFallback: { pending: declaredGroupBots === undefined && !mentionCapable, warned: false },
-        replaced: { warned: false },
-      }
-      const onMessage = async (message: InboundMessage): Promise<InboundVerdict> => {
-        // Identity is a property of the message, so it is stamped before anything may refuse it,
-        // including a malformed source.kind: the account is named by the adapter kind, not by that field.
-        message.author = {
-          ...message.author,
-          personId: identity.resolve({
-            kind: transport.kind,
-            instance: message.source.instance,
-            accountId: message.author.senderId,
-          }),
-        }
-        const kindProblem = tokenProblem('source.kind', message.source.kind, SOURCE_KIND_MAX)
-        if (kindProblem !== undefined) return { ok: false, code: 'source_kind_invalid', reason: kindProblem }
-        if (message.source.kind !== transport.kind) {
-          return {
-            ok: false,
-            code: 'source_kind_invalid',
-            reason: `message claims source.kind "${message.source.kind}", but this adapter is "${transport.kind}"`,
-          }
-        }
-        const keyProblem =
-          tokenProblem('session key', message.sessionKey, SESSION_KEY_MAX) ?? transport.checkSessionKey(message.sessionKey)
-        if (keyProblem !== undefined) return { ok: false, code: 'session_key_invalid', reason: keyProblem }
-        const requestProblem = tokenProblem('requestId', message.requestId, REQUEST_ID_MAX)
-        if (requestProblem !== undefined) return { ok: false, code: 'request_id_invalid', reason: requestProblem }
-        const targetProblem = tokenProblem('replyTarget', message.replyTarget, REPLY_TARGET_MAX)
-        if (targetProblem !== undefined) return { ok: false, code: 'reply_target_invalid', reason: targetProblem }
-        const conflict = eventKeys.check(message.eventKey, message.body.text)
-        if (conflict !== undefined) return { ok: false, code: 'event_key_conflict', reason: conflict }
-        const chainProblem = tokenProblem('chainId', message.chainId, CHAIN_ID_MAX)
-        if (chainProblem !== undefined) return { ok: false, code: 'chain_conflict', reason: chainProblem }
-        const chainConflict = chainKeys.check(message.chainId, message.eventKey)
-        if (chainConflict !== undefined) return { ok: false, code: 'chain_conflict', reason: chainConflict }
-        const specs = pipelines.pipelineFor(adapter.botName, message.sessionKey)
-        const kind = message.kind ?? 'message'
-        const eventClass = message.event === undefined ? undefined : `${kind}.${message.event.type}`
-        if (kind === 'message') ownRecent.touch(adapter.channel, message.sessionKey)
-        const event: PipelineEvent = {
-          eventKey: message.eventKey,
-          kind: message.source.kind,
+  const startChannels = async (list: readonly MountedChannel[]): Promise<void> => {
+    for (const channel of list) {
+    const { config: adapter, adapter: transport } = channel
+    const anchor = new SessionAnchor({
+      channel: adapter.channel,
+      ...(adapter.anchor === 'session' ? { session: adapter.session as string } : { botName: adapter.botName }),
+      adapterIndex: channel.index,
+      followed: mounts.filter((one) => one.anchor === 'bot').map((one) => one.botName),
+      warn,
+    })
+    const sessions = new PeerSessions({
+      controller,
+      observe,
+      anchor,
+      warn,
+      ...(channel.model === undefined ? {} : { model: channel.model }),
+    })
+    runtimes.push(sessions)
+    selections.set(adapter.channel, sessions)
+    const writtenBlock = written(adapter)
+    const turnLayer = mergeLayer(rawProfile.turn, writtenBlock?.turn, 'turn')
+    const deliveryLayer = mergeLayer(rawProfile.delivery, writtenBlock?.delivery, 'delivery')
+    const delivery = compileDelivery(deliveryLayer.merged, (key) =>
+      deliveryLayer.layers[`delivery.${key}`] === 'adapter'
+        ? ['adapters', String(channel.index), 'delivery', key]
+        : ['delivery', key],
+    )
+    const turnSettings = checkTurnSettings(turnLayer.merged as Parameters<typeof checkTurnSettings>[0])
+    const context = new ContextBuffer(turnSettings.context)
+    const windows = new TurnWindows<InboundMessage>(
+      { now: clock, setTimer, clearTimer },
+      { limits: { maxBatch: turnSettings.maxBatch, maxChars: turnSettings.maxChars }, windowMs: turnSettings.coalesceMs },
+    )
+    windowBuffers.push(windows)
+    const mergedPolicy = effectivePolicy(rawProfile.policy, writtenBlock?.policy)
+    const compiled = compilePolicy(mergedPolicy)
+    const policyBlock = mergedPolicy as PolicySettings
+    const replyBlock = mergeLayer(rawProfile.reply, writtenBlock?.reply, 'reply')
+    const policyLayer = mergeLayer(rawProfile.policy, writtenBlock?.policy, 'policy')
+    configLayers.push({
+      channel: adapter.channel,
+      layers: { ...replyBlock.layers, ...turnLayer.layers, ...policyLayer.layers, ...deliveryLayer.layers },
+    })
+    const budget = policyBlock.budget
+    const ledger = budget === undefined ? undefined : createLedger(budget, { points: { judge: settings.judgePoints } })
+    if (!ledgers.some((one) => one.bot === adapter.botName)) ledgers.push({ bot: adapter.botName, ledger })
+    const mentionCapable = transport.capabilities.mention === true
+    const declaredGroupBots = policyBlock.groupBots
+    const wantedGroupBots: GroupBotPolicy = declaredGroupBots ?? (transport.kind === 'webhook' ? 'answer' : 'whenMentioned')
+    const groupBots: GroupBotPolicy =
+      wantedGroupBots === 'whenMentioned' && !mentionCapable ? 'silent' : wantedGroupBots
+    const runtime: ChannelRuntime = {
+      channel,
+      sessions,
+      gate: new InboundGate({
+        loop: { relayLimit: policyBlock.relayLimit, relayResetMs: policyBlock.relayResetMs },
+        requireMention: policyBlock.requireMention === true,
+        groupBots,
+        ledger,
+      }),
+      billing: new TurnBilling({ ledger }),
+      deps: bots.get(adapter.botName)?.deps ?? compiled.deps,
+      reply: replyOf(adapter),
+      turn: turnSettings,
+      context,
+      delivery,
+      mentionFallback: { pending: declaredGroupBots === undefined && !mentionCapable, warned: false },
+      replaced: { warned: false },
+    }
+    const onMessage = async (message: InboundMessage): Promise<InboundVerdict> => {
+      // Identity is a property of the message, so it is stamped before anything may refuse it,
+      // including a malformed source.kind: the account is named by the adapter kind, not by that field.
+      message.author = {
+        ...message.author,
+        personId: identity.resolve({
+          kind: transport.kind,
           instance: message.source.instance,
-          ...(eventClass === undefined ? {} : { event: eventClass }),
-          ...(message.event?.subType === undefined ? {} : { action: message.event.subType }),
-          scope: message.source.scope,
-          mentioned: message.transport.mentioned,
-          text: message.rawText,
-          authorId: message.author.senderId,
-          authorKind: message.author.kind,
-          ...(message.source.peer === null ? {} : { peer: message.source.peer }),
-          replyToMe: message.replyToMe === true,
-          ownRecent: kind === 'message' && ownRecent.recent(adapter.channel, message.sessionKey),
+          accountId: message.author.senderId,
+        }),
+      }
+      const kindProblem = tokenProblem('source.kind', message.source.kind, SOURCE_KIND_MAX)
+      if (kindProblem !== undefined) return { ok: false, code: 'source_kind_invalid', reason: kindProblem }
+      if (message.source.kind !== transport.kind) {
+        return {
+          ok: false,
+          code: 'source_kind_invalid',
+          reason: `message claims source.kind "${message.source.kind}", but this adapter is "${transport.kind}"`,
         }
-        const judge =
-          judgeService?.judge === undefined
-            ? undefined
-            : async (judgeEvent: PipelineEvent, context: unknown) => {
-                const verdict = await judgeService.judge!(judgeEvent, context)
-                runtime.billing.judge(adapter.botName, message.sessionKey, judgeEvent.eventKey)
-                return verdict
-              }
-        const score =
-          scoreService?.score === undefined
-            ? undefined
-            : (context: NodeContext) => scoreService.score!(context.event, context)
-        const budgetDeps =
-          ledger === undefined
-            ? undefined
-            : () => {
-                const budgetConfig = policyBlock.budget as BudgetConfig | undefined
-                return budgetVerdictOf(ledger, adapter.botName, message.sessionKey, budgetConfig?.restrictAt)
-              }
-        const perTurn = {
-          ...(judge === undefined ? {} : { judge }),
-          ...(score === undefined ? {} : { score }),
-          ...(budgetDeps === undefined ? {} : { budget: budgetDeps }),
-        }
-        const deps = Object.keys(perTurn).length === 0 ? runtime.deps : { ...runtime.deps, ...perTurn }
-        const pipeline =
-          specs.length > 0
-            ? buildPipeline(specs, bindPrepare(deps, transport, event, message.sessionKey, warn), {
-                ...settings,
-                onJudgeFailure: (code) => {
-                  judgeFailures.count += 1
-                  warn(`dsbot-channel: judge for ${message.source.instance} failed: ${code}`)
-                },
-                onChance: (hit, nodeId) => {
-                  const byNode = chanceCounts.get(adapter.channel) ?? new Map()
-                  const one = byNode.get(nodeId) ?? { hit: 0, miss: 0 }
-                  if (hit === 'miss') one.miss += 1
-                  else one.hit += 1
-                  byNode.set(nodeId, one)
-                  chanceCounts.set(adapter.channel, byNode)
-                },
-              })
-            : undefined
-        if (kind === 'meta') return { ok: true }
-        if (kind !== 'message') {
-          const mayTurn = eventClass !== undefined && adapter.events?.turn?.includes(eventClass) === true
-          if (message.event?.postType !== 'message_sent') {
-            runtime.context.record(`${adapter.botName}|${message.sessionKey}`, {
-              eventKey: message.eventKey,
-              kind: message.source.kind,
-              instance: message.source.instance,
-              scope: message.source.scope,
-              peer: message.source.peer,
-              senderId: message.author.senderId,
-              nickname: message.declared.nickname,
-              authorKind: message.author.kind,
-              replyTo: message.transport.isReply ? message.body.replyTo : null,
-              text: message.rawText,
-              media: mediaInline(message.body.media, {
-                owner: { kind: message.source.kind, instance: message.source.instance },
-                capabilities: transport.capabilities,
-              }),
+      }
+      const keyProblem =
+        tokenProblem('session key', message.sessionKey, SESSION_KEY_MAX) ?? transport.checkSessionKey(message.sessionKey)
+      if (keyProblem !== undefined) return { ok: false, code: 'session_key_invalid', reason: keyProblem }
+      const requestProblem = tokenProblem('requestId', message.requestId, REQUEST_ID_MAX)
+      if (requestProblem !== undefined) return { ok: false, code: 'request_id_invalid', reason: requestProblem }
+      const targetProblem = tokenProblem('replyTarget', message.replyTarget, REPLY_TARGET_MAX)
+      if (targetProblem !== undefined) return { ok: false, code: 'reply_target_invalid', reason: targetProblem }
+      const conflict = eventKeys.check(message.eventKey, message.body.text)
+      if (conflict !== undefined) return { ok: false, code: 'event_key_conflict', reason: conflict }
+      const chainProblem = tokenProblem('chainId', message.chainId, CHAIN_ID_MAX)
+      if (chainProblem !== undefined) return { ok: false, code: 'chain_conflict', reason: chainProblem }
+      const chainConflict = chainKeys.check(message.chainId, message.eventKey)
+      if (chainConflict !== undefined) return { ok: false, code: 'chain_conflict', reason: chainConflict }
+      const specs = pipelines.pipelineFor(adapter.botName, message.sessionKey)
+      const kind = message.kind ?? 'message'
+      const eventClass = message.event === undefined ? undefined : `${kind}.${message.event.type}`
+      if (kind === 'message') ownRecent.touch(adapter.channel, message.sessionKey)
+      const event: PipelineEvent = {
+        eventKey: message.eventKey,
+        kind: message.source.kind,
+        instance: message.source.instance,
+        ...(eventClass === undefined ? {} : { event: eventClass }),
+        ...(message.event?.subType === undefined ? {} : { action: message.event.subType }),
+        scope: message.source.scope,
+        mentioned: message.transport.mentioned,
+        text: message.rawText,
+        authorId: message.author.senderId,
+        authorKind: message.author.kind,
+        ...(message.source.peer === null ? {} : { peer: message.source.peer }),
+        replyToMe: message.replyToMe === true,
+        ownRecent: kind === 'message' && ownRecent.recent(adapter.channel, message.sessionKey),
+      }
+      const judge =
+        judgeService?.judge === undefined
+          ? undefined
+          : async (judgeEvent: PipelineEvent, context: unknown) => {
+              const verdict = await judgeService.judge!(judgeEvent, context)
+              runtime.billing.judge(adapter.botName, message.sessionKey, judgeEvent.eventKey)
+              return verdict
+            }
+      const score =
+        scoreService?.score === undefined
+          ? undefined
+          : (context: NodeContext) => scoreService.score!(context.event, context)
+      const budgetDeps =
+        ledger === undefined
+          ? undefined
+          : () => {
+              const budgetConfig = policyBlock.budget as BudgetConfig | undefined
+              return budgetVerdictOf(ledger, adapter.botName, message.sessionKey, budgetConfig?.restrictAt)
+            }
+      const perTurn = {
+        ...(judge === undefined ? {} : { judge }),
+        ...(score === undefined ? {} : { score }),
+        ...(budgetDeps === undefined ? {} : { budget: budgetDeps }),
+      }
+      const deps = Object.keys(perTurn).length === 0 ? runtime.deps : { ...runtime.deps, ...perTurn }
+      const pipeline =
+        specs.length > 0
+          ? buildPipeline(specs, bindPrepare(deps, transport, event, message.sessionKey, warn), {
+              ...settings,
+              onJudgeFailure: (code) => {
+                judgeFailures.count += 1
+                warn(`dsbot-channel: judge for ${message.source.instance} failed: ${code}`)
+              },
+              onChance: (hit, nodeId) => {
+                const byNode = chanceCounts.get(adapter.channel) ?? new Map()
+                const one = byNode.get(nodeId) ?? { hit: 0, miss: 0 }
+                if (hit === 'miss') one.miss += 1
+                else one.hit += 1
+                byNode.set(nodeId, one)
+                chanceCounts.set(adapter.channel, byNode)
+              },
             })
-          }
-          const verdict = mayTurn && pipeline !== undefined ? await pipeline.run(event) : undefined
-          if (!mayTurn || (verdict !== undefined && verdict.decision !== 'allow')) return { ok: true }
-        }
-        if (
-          runtime.mentionFallback.pending &&
-          !runtime.mentionFallback.warned &&
-          message.author.kind === 'bot' &&
-          message.source.scope === 'group'
-        ) {
-          runtime.mentionFallback.warned = true
-          warn(
-            `policy.groupBots defaults to "whenMentioned", but adapter "${adapter.channel}" (${transport.kind}) ` +
-              `cannot tell mentions apart; a bot's group message is refused as bot-speaker`,
-          )
-        }
-        if (message.author.kind === 'person') runtime.gate.resetPeer(message.sessionKey, adapter.botName)
-        const decision = await runtime.gate.admit({
-          event,
-          peer: message.source.peer ?? message.replyTarget,
-          botId: adapter.botName,
-          author: message.author.kind,
-          session: message.sessionKey,
-          ...(pipeline === undefined || kind !== 'message' ? {} : { pipeline }),
-          ...(kind === 'message' ? {} : { skipMention: true }),
-        })
-        if (kind === 'message' && message.source.scope === 'group') {
+          : undefined
+      if (kind === 'meta') return { ok: true }
+      if (kind !== 'message') {
+        const mayTurn = eventClass !== undefined && adapter.events?.turn?.includes(eventClass) === true
+        if (message.event?.postType !== 'message_sent') {
           runtime.context.record(`${adapter.botName}|${message.sessionKey}`, {
             eventKey: message.eventKey,
             kind: message.source.kind,
@@ -1585,78 +1548,167 @@ async function applyWith(
             }),
           })
         }
-        if (!decision.allow) {
-          const detail = decision.detail === undefined ? '' : ` (${decision.detail})`
-          turns.close({
-            eventKey: message.eventKey,
-            bot: adapter.botName,
-            channel: adapter.channel,
-            sessionKey: message.sessionKey,
-            outcome: 'rejected',
-            code: decision.reason,
-          })
-          return { ok: false, code: 'rejected', reason: `${decision.reason}${detail}` }
-        }
-        const runBatch = (batch: readonly InboundMessage[]): void => {
-          const first = batch[0]!
-          for (const one of batch) {
-            if (one.sessionKey !== first.sessionKey) {
-              throw new Error(`a batch mixes sessions: "${first.sessionKey}" and "${one.sessionKey}"`)
-            }
+        const verdict = mayTurn && pipeline !== undefined ? await pipeline.run(event) : undefined
+        if (!mayTurn || (verdict !== undefined && verdict.decision !== 'allow')) return { ok: true }
+      }
+      if (
+        runtime.mentionFallback.pending &&
+        !runtime.mentionFallback.warned &&
+        message.author.kind === 'bot' &&
+        message.source.scope === 'group'
+      ) {
+        runtime.mentionFallback.warned = true
+        warn(
+          `policy.groupBots defaults to "whenMentioned", but adapter "${adapter.channel}" (${transport.kind}) ` +
+            `cannot tell mentions apart; a bot's group message is refused as bot-speaker`,
+        )
+      }
+      if (message.author.kind === 'person') runtime.gate.resetPeer(message.sessionKey, adapter.botName)
+      const decision = await runtime.gate.admit({
+        event,
+        peer: message.source.peer ?? message.replyTarget,
+        botId: adapter.botName,
+        author: message.author.kind,
+        session: message.sessionKey,
+        ...(pipeline === undefined || kind !== 'message' ? {} : { pipeline }),
+        ...(kind === 'message' ? {} : { skipMention: true }),
+      })
+      if (kind === 'message' && message.source.scope === 'group') {
+        runtime.context.record(`${adapter.botName}|${message.sessionKey}`, {
+          eventKey: message.eventKey,
+          kind: message.source.kind,
+          instance: message.source.instance,
+          scope: message.source.scope,
+          peer: message.source.peer,
+          senderId: message.author.senderId,
+          nickname: message.declared.nickname,
+          authorKind: message.author.kind,
+          replyTo: message.transport.isReply ? message.body.replyTo : null,
+          text: message.rawText,
+          media: mediaInline(message.body.media, {
+            owner: { kind: message.source.kind, instance: message.source.instance },
+            capabilities: transport.capabilities,
+          }),
+        })
+      }
+      if (!decision.allow) {
+        const detail = decision.detail === undefined ? '' : ` (${decision.detail})`
+        turns.close({
+          eventKey: message.eventKey,
+          bot: adapter.botName,
+          channel: adapter.channel,
+          sessionKey: message.sessionKey,
+          outcome: 'rejected',
+          code: decision.reason,
+        })
+        return { ok: false, code: 'rejected', reason: `${decision.reason}${detail}` }
+      }
+      const runBatch = (batch: readonly InboundMessage[]): void => {
+        const first = batch[0]!
+        for (const one of batch) {
+          if (one.sessionKey !== first.sessionKey) {
+            throw new Error(`a batch mixes sessions: "${first.sessionKey}" and "${one.sessionKey}"`)
           }
-          setTimer(() => {
-            void runTurn(runtime, first, batch.slice(1)).catch((error: unknown) => {
-              if (runtime.sessions.disposed) {
-                turns.interrupted()
-                turns.close({
-                  eventKey: first.eventKey,
-                  bot: adapter.botName,
-                  channel: adapter.channel,
-                  sessionKey: first.sessionKey,
-                  outcome: 'failed',
-                  code: 'runtime_replaced',
-                  mergedKeys: batch.map((one) => one.eventKey),
-                })
-                if (!runtime.replaced.warned) {
-                  runtime.replaced.warned = true
-                  warn(
-                    `dsbot-channel: peer turn for ${first.replyTarget} (request ${first.requestId}) ` +
-                      'was interrupted by a runtime reload',
-                  )
-                }
-                return
-              }
-              const code = error instanceof AnchorTurnError ? error.code : undefined
-              turns.failed()
+        }
+        setTimer(() => {
+          void runTurn(runtime, first, batch.slice(1)).catch((error: unknown) => {
+            if (runtime.sessions.disposed) {
+              turns.interrupted()
               turns.close({
                 eventKey: first.eventKey,
                 bot: adapter.botName,
                 channel: adapter.channel,
                 sessionKey: first.sessionKey,
                 outcome: 'failed',
-                ...(code === undefined ? {} : { code }),
+                code: 'runtime_replaced',
                 mergedKeys: batch.map((one) => one.eventKey),
               })
-              if (!(error instanceof AnchorTurnError)) {
-                warn(`dsbot-channel: peer turn for ${first.replyTarget} failed: ${String(error)}`)
+              if (!runtime.replaced.warned) {
+                runtime.replaced.warned = true
+                warn(
+                  `dsbot-channel: peer turn for ${first.replyTarget} (request ${first.requestId}) ` +
+                    'was interrupted by a runtime reload',
+                )
               }
+              return
+            }
+            const code = error instanceof AnchorTurnError ? error.code : undefined
+            turns.failed()
+            turns.close({
+              eventKey: first.eventKey,
+              bot: adapter.botName,
+              channel: adapter.channel,
+              sessionKey: first.sessionKey,
+              outcome: 'failed',
+              ...(code === undefined ? {} : { code }),
+              mergedKeys: batch.map((one) => one.eventKey),
             })
-          }, 0)
-        }
-        windows.offer(
-          `${adapter.botName}|${message.sessionKey}`,
-          { eventKey: message.eventKey, chars: message.body.text.length, value: message },
-          (batch) => runBatch(batch),
-        )
-        return { ok: true }
+            if (!(error instanceof AnchorTurnError)) {
+              warn(`dsbot-channel: peer turn for ${first.replyTarget} failed: ${String(error)}`)
+            }
+          })
+        }, 0)
       }
-      started.push(await transport.start({ onMessage, resolveSecret }))
+      windows.offer(
+        `${adapter.botName}|${message.sessionKey}`,
+        { eventKey: message.eventKey, chars: message.body.text.length, value: message },
+        (batch) => runBatch(batch),
+      )
+      return { ok: true }
     }
+    started.push(await transport.start({ onMessage, resolveSecret }))
+    }
+  }
+  try {
+    await startChannels(channels)
   } catch (error) {
     await Promise.allSettled(started.map((handle) => handle.stop()))
     for (const sessions of runtimes.splice(0)) sessions.dispose()
     throw error
   }
+  const pendingMounts: AdapterConfig[] = []
+  let assembling = false
+  const assemblePending = async (): Promise<void> => {
+    if (assembling) return
+    assembling = true
+    try {
+      for (;;) {
+        const batch = pendingMounts.splice(0)
+        if (batch.length === 0) break
+        for (const adapter of batch) {
+          const clash = channels.find((one) => one.config.channel === adapter.channel)
+          if (clash !== undefined) {
+            throw new ConfigError(
+              `adapter_channel_duplicate: "${adapter.channel}" is declared twice; a channel names one adapter instance`,
+              [adapter.channel],
+            )
+          }
+        }
+        const fresh = mountAdapters(
+          { ...effective, adapters: batch },
+          settings,
+          warn,
+          registry,
+          () => undefined,
+          rawProfile.policy,
+          roster,
+        )
+        channels.push(...fresh)
+        for (const one of fresh) reporting.add(one.adapter)
+        await startChannels(fresh)
+      }
+    } finally {
+      assembling = false
+    }
+    if (pendingMounts.length > 0) void assemblePending()
+  }
+  ctx.provide(MOUNT_SERVICE)
+  ctx.set(MOUNT_SERVICE, {
+    add: (one: RegisteredAdapter) => {
+      pendingMounts.push(toAdapterConfig(one))
+      void assemblePending()
+    },
+  })
   ctx.provide('dsbot-channel.status')
   ctx.set('dsbot-channel.status', {
     snapshot: () => ({

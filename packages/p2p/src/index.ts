@@ -1,5 +1,5 @@
-import { REGISTRY_SERVICE } from '@dsbot-channel/core/adapter-registry.js'
-import type { AdapterFactory, AdapterMount, AdapterRegistry } from '@dsbot-channel/core/adapter-registry.js'
+import type { AdapterFactory, AdapterMount } from '@dsbot-channel/core/adapter-registry.js'
+import { makeAdapterPlugin } from '@dsbot-channel/core/adapter-plugin.js'
 import { ConfigError } from '@dsbot-channel/core/config.js'
 import { P2PAdapter } from './adapter.js'
 import type { P2PAdapterConfig, P2PPeerConfig } from './adapter.js'
@@ -144,19 +144,13 @@ export function parseP2PConfig(mount: AdapterMount): P2PAdapterConfig {
 export const createP2PAdapter: AdapterFactory = (mount, options) => new P2PAdapter(parseP2PConfig(mount), options)
 
 
-export const plugin = {
+const adapter = makeAdapterPlugin({
   name: 'dsbot-channel/p2p',
-  inject: [REGISTRY_SERVICE],
-  apply(ctx: { get(key: string): unknown }): void {
-    const registry = ctx.get(REGISTRY_SERVICE) as AdapterRegistry | undefined
-    if (registry === undefined) {
-      throw new ConfigError(
-        '@dsbot-channel/p2p needs the registry from @dsbot-channel/core; mount its registry plugin first',
-        [],
-      )
-    }
-    if (registry.has('p2p')) return
-    registry.builtin('p2p', createP2PAdapter)
-  },
-}
-export default plugin
+  kind: 'p2p',
+  factory: createP2PAdapter,
+  check: parseP2PConfig,
+})
+export const Config = adapter.Config
+export const apply = adapter.apply
+export const plugin = adapter.plugin
+export default adapter.plugin
