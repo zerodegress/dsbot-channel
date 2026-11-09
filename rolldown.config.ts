@@ -14,6 +14,11 @@ export default defineConfig({
     sourcemap: process.env.SOURCE_MAP === '1',
   },
   external: [
+    '@dsbot-channel/core',
+    '@dsbot-channel/mail',
+    '@dsbot-channel/onebot',
+    '@dsbot-channel/p2p',
+    '@dsbot-channel/webhook',
     '@deepseek-ai/cordis',
     '@deepseek-ai/dsh-tools',
     '@deepseek-ai/schemastery',

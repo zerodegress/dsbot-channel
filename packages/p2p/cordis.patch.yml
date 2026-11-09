@@ -1,0 +1,3 @@
+- insert:
+    - id: dsbot-channel-p2p
+      name: '@dsbot-channel/p2p'

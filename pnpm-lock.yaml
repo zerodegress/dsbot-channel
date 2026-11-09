@@ -8,6 +8,21 @@ importers:
 
   .:
     dependencies:
+      '@dsbot-channel/core':
+        specifier: workspace:^
+        version: link:packages/core
+      '@dsbot-channel/mail':
+        specifier: workspace:^
+        version: link:packages/mail
+      '@dsbot-channel/onebot':
+        specifier: workspace:^
+        version: link:packages/onebot
+      '@dsbot-channel/p2p':
+        specifier: workspace:^
+        version: link:packages/p2p
+      '@dsbot-channel/webhook':
+        specifier: workspace:^
+        version: link:packages/webhook
       imapflow:
         specifier: 2.10.2
         version: 2.10.2
@@ -27,21 +42,6 @@ importers:
       '@deepseek-ai/schemastery':
         specifier: ^3.18.5
         version: 3.18.5
-      '@dsbot-channel/core':
-        specifier: workspace:^
-        version: link:packages/core
-      '@dsbot-channel/mail':
-        specifier: workspace:^
-        version: link:packages/mail
-      '@dsbot-channel/onebot':
-        specifier: workspace:^
-        version: link:packages/onebot
-      '@dsbot-channel/p2p':
-        specifier: workspace:^
-        version: link:packages/p2p
-      '@dsbot-channel/webhook':
-        specifier: workspace:^
-        version: link:packages/webhook
       '@eslint/js':
         specifier: ~10.0.1
         version: 10.0.1(eslint@10.13.0)
@@ -68,6 +68,16 @@ importers:
         version: 5.0.5(@types/node@22.20.5)(vite@8.3.5(@types/node@22.20.5))
 
   packages/core:
+    dependencies:
+      '@deepseek-ai/cordis':
+        specifier: ^4.0.5
+        version: 4.0.5
+      '@deepseek-ai/dsh-tools':
+        specifier: ^0.2.1-rc.4 || >=0.2.2-rc.1 <0.3.0-0
+        version: 0.2.1-rc.5(838c99649576d6611fa9994cb21a266c)
+      '@deepseek-ai/schemastery':
+        specifier: ^3.18.5
+        version: 3.18.5
     devDependencies:
       '@types/node':
         specifier: ~22.20.5

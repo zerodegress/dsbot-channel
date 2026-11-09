@@ -1,4 +1,5 @@
-import type { AdapterFactory, AdapterMount } from '@dsbot-channel/core/adapter-registry.js'
+import { REGISTRY_SERVICE } from '@dsbot-channel/core/adapter-registry.js'
+import type { AdapterFactory, AdapterMount, AdapterRegistry } from '@dsbot-channel/core/adapter-registry.js'
 import { ConfigError, assertBindHost } from '@dsbot-channel/core/config.js'
 import { DEFAULT_WEBHOOK_HOST, DEFAULT_WEBHOOK_PATH, DEFAULT_WEBHOOK_PORT, WebhookAdapter } from './adapter.js'
 import type { WebhookConfig } from './adapter.js'
@@ -65,3 +66,20 @@ export const createWebhookAdapter: AdapterFactory = (mount, options) => new Webh
 export { WebhookAdapter }
 export { mapWebhook, classOf, mentionsOf, semanticClass } from './mapping.js'
 export type { WebhookConfig }
+
+export const plugin = {
+  name: 'dsbot-channel/webhook',
+  inject: [REGISTRY_SERVICE],
+  apply(ctx: { get(key: string): unknown }): void {
+    const registry = ctx.get(REGISTRY_SERVICE) as AdapterRegistry | undefined
+    if (registry === undefined) {
+      throw new ConfigError(
+        '@dsbot-channel/webhook needs the registry from @dsbot-channel/core; mount its registry plugin first',
+        [],
+      )
+    }
+    if (registry.has('webhook')) return
+    registry.builtin('webhook', createWebhookAdapter)
+  },
+}
+export default plugin

@@ -1,0 +1,3 @@
+- insert:
+    - id: dsbot-channel-webhook
+      name: '@dsbot-channel/webhook'
