@@ -447,7 +447,7 @@ config:
 
 `identity` 是顶层块，含 `people` 与 `bots` 两个列表。每个节点是 `{ id, accounts: [{ kind, instance, accountId }] }`；节点 id 与账号都只能出现一次，`accounts` 不能为空。内置 kind 的账号可以指向稍后才挂上的实例：校验推迟到首个入站请求前的装配阶段；到那时仍找不到实例，该消息不产生回合，并记一条点名缺失实例的 `ConfigError` 警告。绑定保留，实例一挂上就生效。已配置的 p2p 对端也算；第三方 kind 只警告。解析到的账号会被写入 `author.personId`。
 
-`impressions.dir` 是笔记根目录的绝对路径，不配它印象库就关闭。`impressions.import` 在挂载时为每个 bot 跑一次：`{ path, as: { personId } }` 或 `{ path, as: { groupKey } }`；`path` 必须是绝对路径，`personId` 必须是已声明的人、不能是 bot，`groupKey` 是已挂载通道上群会话的 `<channel>|<sessionKey>`。它只读 bullet 行，放不下的会警告但不挡挂载；再跑一次不会新增任何记录。
+`impressions.dir` 是笔记根目录的绝对路径，不配它印象库就关闭。`impressions.import` 在挂载时为每个 bot 跑一次：`{ path, as: { personId } }` 或 `{ path, as: { groupKey } }`；`path` 必须是绝对路径，`personId` 必须是已声明的人、不能是 bot，`groupKey` 是群会话的 `<channel>|<sessionKey>`；这条通道可以稍后才挂上，挂上后 import 即生效；到首个入站请求前的装配阶段仍找不到通道时，记一条点名它的警告，该消息不产生回合。它只读 bullet 行，放不下的会警告但不挡挂载；再跑一次不会新增任何记录。
 
 `turn.impressions.chars` 限制放在回合前的笔记量：默认 `400`，范围 `0`–`2000`，`0` 关闭注入。笔记只对 `c2c` 与 `group` 回合注入，`p2p` 从不注入，且在那里三个工具都返回 `unsupported`。`impression_put` 写本回合对端（该账号需有 `personId`），带 `about: "group"` 时写本群；`impression_get` 读该对端在 `c2c`、`group` 或 `cross` 中的一个分区，带 `about: "group"` 时读群存档；`impression_forget` 按 id 删，`all: true` 时删掉关于该对端的全部，带 `about: "group"` 时删本群。
 
