@@ -59,7 +59,7 @@ One adapter mounts more than once: each entry is an instance with its own `id` a
   config: { channel: p2p:b, botName: bot-b, transport: { listen: { host: 127.0.0.1, port: 7124 }, peers: { peer-a: PEER_A_REFERENCE } } }
 ```
 
-A repeated `channel` fails the mount and names both entries. The gateway keeps the global defaults (`reply`, `turn`, `delivery`, `policy`) and the infrastructure (`pipeline.global`, `identity`, `impressions`, `skill`).
+A repeated `channel` fails the mount and names both entries. An adapter package needs `@dsbot-channel/core` for the registry and the gateway; mounted alone it stays pending on `dsbot-channel.registry`. The gateway keeps the global defaults (`reply`, `turn`, `delivery`, `policy`) and the infrastructure (`pipeline.global`, `identity`, `impressions`, `skill`).
 
 ## Adapt
 

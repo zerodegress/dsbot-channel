@@ -59,7 +59,7 @@ dsh plugin --profile ds-bot add dsbot-channel
   config: { channel: p2p:b, botName: bot-b, transport: { listen: { host: 127.0.0.1, port: 7124 }, peers: { peer-a: PEER_A_REFERENCE } } }
 ```
 
-同一个 `channel` 声明两次会让挂载失败，并指出两个来源。网关只保留全局默认（`reply`、`turn`、`delivery`、`policy`）与基础设施（`pipeline.global`、`identity`、`impressions`、`skill`）。
+同一个 `channel` 声明两次会让挂载失败，并指出两个来源。 adapter 包需要 `@dsbot-channel/core` 提供注册表与网关；只挂 adapter 会停在 pending，日志指明缺 `dsbot-channel.registry`。网关只保留全局默认（`reply`、`turn`、`delivery`、`policy`）与基础设施（`pipeline.global`、`identity`、`impressions`、`skill`）。
 
 ## 适配
 
