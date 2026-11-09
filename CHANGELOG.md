@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-11-09
+
 ### Changed
 
 - The five packages are dsh plugins of their own: `@dsbot-channel/core`, `@dsbot-channel/p2p`, `@dsbot-channel/onebot`, `@dsbot-channel/mail` and `@dsbot-channel/webhook` each install and mount independently, each carries its own bundle patch, and each installs from npm with the versions it was built with.
