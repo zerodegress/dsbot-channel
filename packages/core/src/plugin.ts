@@ -1029,17 +1029,30 @@ async function applyWith(
   }
   let identity = readIdentity(options.legacy !== true)
   let identitySettled = false
+  const impressionsConfig = readImpressionsConfig(config.impressions)
+  const importPending = new Map<string, ConfigError>()
+  const readImportTarget = (): void => {
+    importPending.clear()
+    if (impressionsConfig?.import === undefined) return
+    try {
+      checkImportSubject(impressionsConfig.import, identity, channels, warn)
+    } catch (error) {
+      if (!(error instanceof ConfigError)) throw error
+      importPending.set('impressions.import', error)
+    }
+  }
+  if (impressionsConfig?.import !== undefined) {
+    if (options.legacy === true) checkImportSubject(impressionsConfig.import, identity, channels, warn)
+    else readImportTarget()
+  }
   // The gateway may mount before its adapters, so a missing instance is refused before the first request.
   const ensureMounted = (): void => {
     if (identitySettled) return
     identity = readIdentity(true)
-    const first = identityPending.values().next().value
+    readImportTarget()
+    const first = identityPending.values().next().value ?? importPending.values().next().value
     if (first !== undefined) throw first
     identitySettled = true
-  }
-  const impressionsConfig = readImpressionsConfig(config.impressions)
-  if (impressionsConfig?.import !== undefined) {
-    checkImportSubject(impressionsConfig.import, identity, channels, warn)
   }
   checkGuidance(channels)
   checkPrepareSupport(bots, channels)
@@ -1137,8 +1150,12 @@ async function applyWith(
     return []
   }
   const impressionStores = new Map<string, ImpressionStore>()
-  if (impressionsConfig !== undefined) {
+  const importedBots = new Set<string>()
+  const importBots = async (): Promise<void> => {
+    if (impressionsConfig === undefined || importPending.size > 0) return
     for (const botName of new Set(channels.map((channel) => channel.config.botName))) {
+      if (importedBots.has(botName)) continue
+      importedBots.add(botName)
       const store = new ImpressionStore({ dir: impressionsConfig.dir, bot: botName, now: clock, warn })
       await store.load()
       if (impressionsConfig.import !== undefined) {
@@ -1163,6 +1180,7 @@ async function applyWith(
       impressionStores.set(botName, store)
     }
   }
+  await importBots()
   const resolveSecret = async (reference: string): Promise<string | undefined> => {
     const found = await credentials.resolve?.(reference)
     return found?.value
@@ -1709,6 +1727,7 @@ async function applyWith(
   let starting: Promise<void> = Promise.resolve()
   const startQueued = (list: readonly MountedChannel[]): void => {
     starting = starting
+      .then(() => importBots())
       .then(() => startChannels(list))
       .catch((error: unknown) => {
         warn(`dsbot-channel: an adapter mounted after the gateway could not start: ${String(error)}`)
@@ -1766,7 +1785,10 @@ async function applyWith(
       refreshBots()
       throw error
     }
-    if (!identitySettled) identity = readIdentity(true)
+    if (!identitySettled) {
+      identity = readIdentity(true)
+      readImportTarget()
+    }
     startQueued(fresh)
   }
   ctx.provide(MOUNT_SERVICE)

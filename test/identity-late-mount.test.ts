@@ -133,7 +133,7 @@ describe('an identity account naming an instance that mounts later', () => {
     expect(sessions.prompted[0]).toContain('ping-identity')
   })
 
-  test('refuses the first request when the instance never mounts', async () => {
+  test('reports the missing instance on the first request and runs no turn', async () => {
     const ports = await freePortPair()
     const { ctx, sessions, warnings } = await gateway(bound('p2p:missing'))
     await ctx.plugin(p2pPlugin, p2pConfig('p2p:a', 'bot-a', ports[0], 'p2p:b', ports[1]))
