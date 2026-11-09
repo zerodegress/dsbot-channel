@@ -2,6 +2,8 @@ import { afterEach, describe, expect, test } from 'vitest'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { ConfigError } from '@dsbot-channel/core/config.js'
+import { provenanceLine } from '@dsbot-channel/core/provenance.js'
+import { compileReply } from '@dsbot-channel/core/reply-config.js'
 import { staticCredentials } from '@dsbot-channel/p2p/p2p-secrets.js'
 import { instancePort } from './ports.js'
 import { P2PAdapter } from '@dsbot-channel/p2p/adapter.js'
@@ -866,5 +868,63 @@ describe('an unknown name the log carries', () => {
     expect(logName('x'.repeat(200))).toHaveLength(64)
     expect(logName('x'.repeat(200)).endsWith('…')).toBe(true)
     expect(logName('a\tb')).toBe('a\\u0009b')
+  })
+})
+
+describe('a reply in the adapter', () => {
+  const adapter = new P2PAdapter({
+    channel: 'p2p:b',
+    botName: 'bot-b',
+    peers: [{ instance: 'inst-a', secret: REF }],
+    listen: { host: '127.0.0.1', port: 0 },
+  })
+
+  const wire: InboundRequest = {
+    eventId: 'evt-reply',
+    chainId: 'evt-reply',
+    to: 'bot-b',
+    sender: 'bot-a',
+    instance: 'inst-a',
+    body: 'hi',
+    sentAt: 1_700_000_000_000,
+  }
+
+  const factsOf = (message: InboundMessage) => ({
+    source: message.source,
+    author: { kind: message.author.kind, senderId: message.author.senderId },
+    transport: { mentioned: message.transport.mentioned, isReply: message.transport.isReply },
+    body: { text: message.rawText, media: message.body.media },
+  })
+
+  const lineOf = (message: InboundMessage): string =>
+    provenanceLine({
+      kind: message.source.kind,
+      instance: message.source.instance,
+      scope: message.source.scope,
+      peer: message.source.peer,
+      nickname: message.declared.nickname,
+      authorId: message.author.senderId,
+      authorKind: message.author.kind,
+      replyTo: message.transport.isReply ? message.body.replyTo : null,
+    })
+
+  const replyOnly = compileReply({ rules: [{ when: { transport: { isReply: true } }, mode: 'tool' }] })
+
+  test('an inbound reply marks the message and names it in the provenance', () => {
+    const message = adapter.toInbound({ ...wire, inReplyTo: 'evt-0' })
+
+    expect(message.transport.isReply).toBe(true)
+    expect(message.body.replyTo).toBe('evt-0')
+    expect(replyOnly.modeFor(factsOf(message))).toBe('tool')
+    expect(lineOf(message)).toContain('reply:evt-0')
+  })
+
+  test('a message that answers nothing stays unmarked and unsegmented', () => {
+    const message = adapter.toInbound(wire)
+
+    expect(message.transport.isReply).toBe(false)
+    expect(message.body.replyTo).toBeNull()
+    expect(replyOnly.modeFor(factsOf(message))).toBe('auto')
+    expect(lineOf(message)).not.toContain('reply:')
   })
 })
