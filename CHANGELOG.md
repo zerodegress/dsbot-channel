@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-11-09
+
 ### Added
 
 - A `check_run`, a `check_suite` and a commit `status` now name their own facts in the turn: the check name or the status context, the state, the commit or branch, and a link. A field the payload omits does not appear.

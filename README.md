@@ -2,7 +2,7 @@
 
 English | [中文](./README_ZH.md)
 
-[![](https://img.shields.io/npm/v/dsbot-channel)](https://www.npmjs.com/package/dsbot-channel) [![DSH](https://img.shields.io/badge/DSH-0.2.1--rc.5-4D6BFE)](https://www.npmjs.com/package/@deepseek-ai/dsh) [![DS-Bot](https://img.shields.io/badge/DS--Bot-0.2.x-4D6BFE)](https://github.com/Fei2411/DS-Bot) [![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness) [![](https://img.shields.io/badge/license-MIT-blue)](./LICENSE)
+[![](https://img.shields.io/npm/v/dsbot-channel)](https://www.npmjs.com/package/dsbot-channel) [![DSH](https://img.shields.io/badge/DSH-0.2.2--rc.1-4D6BFE)](https://www.npmjs.com/package/@deepseek-ai/dsh) [![DS-Bot](https://img.shields.io/badge/DS--Bot-0.3.x-4D6BFE)](https://github.com/Fei2411/DS-Bot) [![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness) [![](https://img.shields.io/badge/license-MIT-blue)](./LICENSE)
 
 A message gateway for ds-bot: events from several external platforms reach one bot, and answers go back to the conversation they came from.
 
@@ -13,7 +13,7 @@ Default column: a value is that default, `required` means the key must be set, a
 - Node.js `^20.19.0` or `>=22.12.0`, and pnpm
 - The host services: credentials (adapter secrets), session controller (turns), tools (tool mode). Session persistence is used when the host provides it.
 
-Tested against DS-Bot 0.2.x; later releases are not guaranteed.
+Tested against DS-Bot 0.3.x; later releases are not guaranteed.
 
 ## Install
 
