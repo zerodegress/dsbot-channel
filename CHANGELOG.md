@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `transport.imap.secure` must be a boolean: a profile that writes any other value now fails at mount with the field named, instead of silently treating the connection as secure.
 - After a channel turn settles, `no_reply`, `decline` and the `impression_*` tools refuse with a turn-scope error instead of acting on the turn that just ended.
 
 ## [0.5.1] - 2026-11-07

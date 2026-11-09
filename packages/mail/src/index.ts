@@ -66,6 +66,10 @@ export function parseMailConfig(mount: AdapterMount): MailConfig {
   if (smtpSecure !== undefined && typeof smtpSecure !== 'boolean' && smtpSecure !== 'starttls') {
     refuse('transport.smtp.secure must be true, false or "starttls"', ['transport', 'smtp', 'secure'])
   }
+  const imapSecure = imap.secure
+  if (imapSecure !== undefined && typeof imapSecure !== 'boolean') {
+    refuse('transport.imap.secure must be true or false', ['transport', 'imap', 'secure'])
+  }
   const pollMs = imap.pollMs
   if (pollMs !== undefined && (typeof pollMs !== 'number' || !Number.isInteger(pollMs) || pollMs < 1000)) {
     refuse(`transport.imap.pollMs must be a whole number of milliseconds, at least 1000: ${String(pollMs)}`, ['transport', 'imap', 'pollMs'])
