@@ -308,6 +308,7 @@ function messageOf(input: MappingInput, entity: Entity, action: string): Inbound
       event: input.event,
       action,
       delivery: input.delivery,
+      dialect: input.dialect,
       ...(entity.number === undefined ? {} : { number: entity.number }),
       ...(whole(comment?.id) === undefined ? {} : { commentId: whole(comment?.id) }),
     },
@@ -322,6 +323,7 @@ function actionOf(input: MappingInput, entity: Entity, action: string): InboundM
     input.event === 'workflow_run'
       ? workflowRunSummary(login, entity, payload)
       : summaryOf({ actor: login, event: input.event, action, entity, title: titleOf(payload) })
+  const line = `[${input.dialect}] ${summary}`
   const scoped = scopeOf(entity)
   return {
     eventKey: eventKeyOf({ event: input.event, payload, delivery: input.delivery, entity, action }),
@@ -352,7 +354,7 @@ function actionOf(input: MappingInput, entity: Entity, action: string): InboundM
       personId: null,
     },
     rawText: summary,
-    body: { text: summary, media: [], replyTo: null },
+    body: { text: line, media: [], replyTo: null },
     transport: {
       messageId: input.delivery,
       timestamp: 0,
@@ -365,6 +367,7 @@ function actionOf(input: MappingInput, entity: Entity, action: string): InboundM
       event: input.event,
       action,
       delivery: input.delivery,
+      dialect: input.dialect,
       ...(entity.number === undefined ? {} : { number: entity.number }),
     },
     receivedAt: 0,
