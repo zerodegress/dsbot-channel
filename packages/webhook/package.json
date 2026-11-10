@@ -1,6 +1,6 @@
 {
   "name": "@dsbot-channel/webhook",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Webhook transport for dsbot-channel.",
   "type": "module",
   "main": "dist/index.js",
