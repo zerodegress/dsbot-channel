@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-11-10
+
+### Fixed
+
+- An adapter that mounts after the gateway is addressable at once: the push tools send on its channel, `send_text` names it, and disposing it frees the channel so the same one can mount again.
+
 ## [0.7.0] - 2026-11-09
 
 ### Changed

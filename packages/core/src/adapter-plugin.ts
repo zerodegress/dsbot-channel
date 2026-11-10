@@ -56,9 +56,24 @@ export function makeAdapterPlugin(spec: AdapterPluginSpec) {
       transport,
       source: `${spec.name} plugin`,
     }
-    const mount = ctx.get(MOUNT_SERVICE) as { add(one: RegisteredAdapter): void } | undefined
-    if (mount === undefined) registry.addInstance(instance)
-    else mount.add(instance)
+    const mount = ctx.get(MOUNT_SERVICE) as
+      | {
+          add(one: RegisteredAdapter): void
+          remove?(channel: string, source?: string): Promise<void> | void
+        }
+      | undefined
+    if (mount === undefined) {
+      registry.addInstance(instance)
+      return
+    }
+    mount.add(instance)
+    const remove = mount.remove
+    if (remove === undefined) return
+    // A reload disposes this plugin first, so the instance leaves the gateway before it is applied again.
+    ctx.effect(
+      () => () => Promise.resolve(remove.call(mount, instance.channel, instance.source)).catch(() => undefined),
+      `${spec.name}: adapter instance`,
+    )
   }
   const plugin = { name: spec.name, inject: [REGISTRY_SERVICE], Config: AdapterPluginConfig, apply }
   return { Config: AdapterPluginConfig, apply, plugin }

@@ -1,6 +1,6 @@
 {
   "name": "@dsbot-channel/core",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Core of dsbot-channel: gateway, sessions, pipeline, tools and the adapter registry.",
   "type": "module",
   "main": "dist/index.js",

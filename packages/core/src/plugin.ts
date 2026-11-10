@@ -56,7 +56,7 @@ import type { ReplyFacts } from './reply-config.js'
 import type { PolicyConfig } from './policy-config.js'
 import { PushRouter, createSendText } from './push-tool.js'
 import { CapabilityGate, createReadHistory, createSendFile, createSendImage, createSendVoice } from './capability-tools.js'
-import type { PushSource, SendTextTool } from './push-tool.js'
+import type { PushChannel, PushSource, SendTextTool } from './push-tool.js'
 import type { BotScope } from './session-pipeline.js'
 import { SessionPipelines } from './session-pipeline.js'
 import { TurnBilling } from './turn-billing.js'
@@ -960,6 +960,14 @@ async function applyWith(
     rawProfile.policy,
     roster,
   )
+  // One live view: the push router and the capability gate read these, so a late mount or an unmount is
+  // visible to them at once without rebuilding anything per send.
+  const byChannel = new Map<string, MountedChannel>(channels.map((channel) => [channel.config.channel, channel]))
+  const pushChannels: PushChannel[] = channels.map((channel) => ({
+    channel: channel.config.channel,
+    botName: channel.config.botName,
+  }))
+  let refreshSendText: () => void = () => undefined
   const scoreService = ctx.get('dsbot-channel/score') as
     | { score?: (event: PipelineEvent, context: unknown) => number | Promise<number> }
     | undefined
@@ -1408,6 +1416,8 @@ async function applyWith(
   const chanceCounts = new Map<string, Map<string, { hit: number; miss: number }>>()
   const selections = new Map<string, PeerSessions>()
   const started: AdapterHandle[] = []
+  const handles = new Map<string, AdapterHandle>()
+  const windowsByChannel = new Map<string, TurnWindows<InboundMessage>>()
   const runtimes: PeerSessions[] = []
   const configLayers: { channel: string; layers: Record<string, 'global' | 'adapter'> }[] = []
   ctx.effect(() => async () => {
@@ -1454,6 +1464,7 @@ async function applyWith(
       { limits: { maxBatch: turnSettings.maxBatch, maxChars: turnSettings.maxChars }, windowMs: turnSettings.coalesceMs },
     )
     windowBuffers.push(windows)
+    windowsByChannel.set(adapter.channel, windows)
     const mergedPolicy = effectivePolicy(rawProfile.policy, writtenBlock?.policy)
     const compiled = compilePolicy(mergedPolicy)
     const policyBlock = mergedPolicy as PolicySettings
@@ -1714,7 +1725,9 @@ async function applyWith(
       )
       return { ok: true }
     }
-    started.push(await transport.start({ onMessage, resolveSecret }))
+    const handle = await transport.start({ onMessage, resolveSecret })
+    started.push(handle)
+    handles.set(adapter.channel, handle)
     }
   }
   try {
@@ -1772,12 +1785,21 @@ async function applyWith(
     writtenRaw.push(raw)
     channels.push(...fresh)
     mountedBy.set(config.channel, source)
-    for (const mounted of fresh) reporting.add(mounted.adapter)
+    for (const mounted of fresh) {
+      reporting.add(mounted.adapter)
+      byChannel.set(mounted.config.channel, mounted)
+      pushChannels.push({ channel: mounted.config.channel, botName: mounted.config.botName })
+    }
     try {
       checkReplyModes(fresh)
       refreshBots()
     } catch (error) {
-      for (const mounted of fresh) reporting.delete(mounted.adapter)
+      for (const mounted of fresh) {
+        reporting.delete(mounted.adapter)
+        byChannel.delete(mounted.config.channel)
+        const pushed = pushChannels.findIndex((one) => one.channel === mounted.config.channel)
+        if (pushed >= 0) pushChannels.splice(pushed, 1)
+      }
       mountedBy.delete(config.channel)
       channels.splice(channels.length - fresh.length, fresh.length)
       writtenRaw.pop()
@@ -1789,10 +1811,82 @@ async function applyWith(
       identity = readIdentity(true)
       readImportTarget()
     }
+    refreshSendText()
     startQueued(fresh)
   }
+  /** Drops one mounted channel: every live view forgets it, and its listener and sessions are released. */
+  const removeChannel = (channel: string, source: string | undefined): Promise<void> => {
+    const run = async (): Promise<void> => {
+      const mounted = byChannel.get(channel)
+      if (mounted === undefined) return
+      const declared = mountedBy.get(channel)
+      if (source !== undefined && declared !== undefined && declared !== source) return
+      const windows = windowsByChannel.get(channel)
+      if (windows !== undefined) {
+        const at = windowBuffers.indexOf(windows)
+        if (at >= 0) windowBuffers.splice(at, 1)
+        windows.clear()
+        windowsByChannel.delete(channel)
+      }
+      const sessions = selections.get(channel)
+      if (sessions !== undefined) {
+        const at = runtimes.indexOf(sessions)
+        if (at >= 0) runtimes.splice(at, 1)
+        selections.delete(channel)
+        sessions.dispose()
+      }
+      const handle = handles.get(channel)
+      handles.delete(channel)
+      if (handle !== undefined) {
+        const at = started.indexOf(handle)
+        if (at >= 0) started.splice(at, 1)
+        try {
+          await handle.stop()
+        } catch (error) {
+          warn(`dsbot-channel: stopping "${channel}" failed: ${String(error)}`)
+        }
+      }
+      const configAt = mounts.indexOf(mounted.config)
+      if (configAt >= 0) {
+        mounts.splice(configAt, 1)
+        writtenRaw.splice(configAt, 1)
+      }
+      const at = channels.indexOf(mounted)
+      if (at >= 0) channels.splice(at, 1)
+      const pushed = pushChannels.findIndex((one) => one.channel === channel)
+      if (pushed >= 0) pushChannels.splice(pushed, 1)
+      byChannel.delete(channel)
+      mountedBy.delete(channel)
+      reporting.delete(mounted.adapter)
+      chanceCounts.delete(channel)
+      const layerAt = configLayers.findIndex((entry) => entry.channel === channel)
+      if (layerAt >= 0) configLayers.splice(layerAt, 1)
+      if (!channels.some((one) => one.config.botName === mounted.config.botName)) {
+        const ledgerAt = ledgers.findIndex((one) => one.bot === mounted.config.botName)
+        if (ledgerAt >= 0) ledgers.splice(ledgerAt, 1)
+      }
+      try {
+        refreshBots()
+        identity = readIdentity(true)
+        readImportTarget()
+        const dangling = [...identityPending.values(), ...importPending.values()].filter((error) =>
+          error.message.includes(channel),
+        )
+        if (dangling.length > 0) warn(`dsbot-channel: after unmounting "${channel}": ${dangling[0]!.message}`)
+      } catch (error) {
+        warn(`dsbot-channel: re-checking the profile after unmounting "${channel}" failed: ${String(error)}`)
+      }
+      refreshSendText()
+    }
+    const queued = starting.then(run)
+    starting = queued.then(
+      () => undefined,
+      () => undefined,
+    )
+    return queued
+  }
   ctx.provide(MOUNT_SERVICE)
-  ctx.set(MOUNT_SERVICE, { add: addInstance })
+  ctx.set(MOUNT_SERVICE, { add: addInstance, remove: removeChannel })
   // An instance queued while the gateway was still applying is mounted here instead of being lost.
   for (const one of registry.takeInstances()) addInstance(one)
   ctx.provide('dsbot-channel.status')
@@ -1825,12 +1919,8 @@ async function applyWith(
   ctx.provide('dsbot-channel.peers')
   ctx.set('dsbot-channel.peers', started)
   if (tools !== undefined && typeof tools.register === 'function') {
-    const byChannel = new Map(channels.map((channel) => [channel.config.channel, channel]))
     const router = new PushRouter({
-      channels: channels.map((channel) => ({
-        channel: channel.config.channel,
-        botName: channel.config.botName,
-      })),
+      channels: pushChannels,
       source: (sessionId) => (sessionId === undefined ? undefined : sources.get(sessionId)),
       checkTarget: (channel, target) => byChannel.get(channel)?.adapter.checkTarget(target),
       describeTargets: (channel) => byChannel.get(channel)?.adapter.describeTargets() ?? '',
@@ -1871,7 +1961,19 @@ async function applyWith(
         return sent
       },
     })
-    ctx.effect(() => tools.register(createSendText(router)), 'dsbot-channel: send_text tool')
+    let releaseSendText: (() => void) | undefined
+    // The description lists the live channels, so a mount or an unmount republished it.
+    refreshSendText = (): void => {
+      releaseSendText?.()
+      releaseSendText = tools.register(createSendText(router))
+    }
+    ctx.effect(() => {
+      refreshSendText()
+      return () => {
+        releaseSendText?.()
+        releaseSendText = undefined
+      }
+    }, 'dsbot-channel: send_text tool')
     const gate = new CapabilityGate({
       router,
       capabilities: (channel) => byChannel.get(channel)?.adapter.capabilities,
