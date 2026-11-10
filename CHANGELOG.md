@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- An adapter that mounts or reloads after the gateway is addressable at once: the push tools send on its channel, `send_text` names it, and a disposed adapter leaves the gateway so the same channel can mount again.
+
 ## [0.7.0] - 2026-11-09
 
 ### Changed
